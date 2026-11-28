@@ -4,6 +4,12 @@ bindir=$HOME/.local/bin
 link=$bindir/yarch
 target=$YARCH_PATH/bin/yarch
 
+# Installed as a package, the CLI is already on PATH as /usr/bin/yarch.
+if [[ $(readlink -f "$(command -v yarch 2>/dev/null || true)" 2>/dev/null) == "$(readlink -f "$target")" && ! -e $link ]]; then
+    say "yarch is already on PATH ($(command -v yarch))"
+    exit 0
+fi
+
 [[ -d $bindir ]] || run mkdir -p "$bindir"
 
 if [[ -L $link && $(readlink "$link") == "$target" ]]; then

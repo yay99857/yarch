@@ -2,6 +2,12 @@
 # Units are enabled, not started: starting NetworkManager next to another network
 # daemon could drop the connection mid-install. They come up on the next boot.
 
+# The ISO installer (YARCH_USER_ONLY=1) has already done this as root, from packages.
+if [[ ${YARCH_USER_ONLY:-0} == 1 ]]; then
+    say "done by the system installer: skipping"
+    exit 0
+fi
+
 # Inside the ISO installer's chroot (YARCH_IN_CHROOT=1) systemd is not running, but
 # `systemctl enable` only creates symlinks and works offline, so the step still applies.
 if ! command -v systemctl >/dev/null; then

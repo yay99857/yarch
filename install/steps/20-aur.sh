@@ -1,5 +1,11 @@
 # AUR: bootstrap paru (from paru-bin) when no helper exists, then install aur.packages.
 
+# The ISO installer (YARCH_USER_ONLY=1) has already done this as root, from packages.
+if [[ ${YARCH_USER_ONLY:-0} == 1 ]]; then
+    say "done by the system installer: skipping"
+    exit 0
+fi
+
 if [[ ${YARCH_SKIP_AUR:-0} == 1 ]]; then
     say "YARCH_SKIP_AUR=1: skipping AUR packages"
     exit 0

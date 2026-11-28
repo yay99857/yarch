@@ -1,6 +1,12 @@
 # Packages from the official repositories: install only what is missing.
 # base always, dev unless YARCH_SKIP_DEV=1, qt only with YARCH_WITH_QT=1.
 
+# The ISO installer (YARCH_USER_ONLY=1) has already done this as root, from packages.
+if [[ ${YARCH_USER_ONLY:-0} == 1 ]]; then
+    say "done by the system installer: skipping"
+    exit 0
+fi
+
 lists=(base)
 [[ ${YARCH_SKIP_DEV:-0} == 1 ]] || lists+=(dev)
 [[ ${YARCH_WITH_QT:-0} == 1 ]] && lists+=(qt)

@@ -9,13 +9,34 @@
 --   yarch_user = { terminal = "ghostty", browser = "firefox", files = "dolphin" }
 local user     = yarch_user or {}
 local home     = os.getenv("HOME")
-local root     = os.getenv("YARCH_PATH") or (home .. "/.local/share/yarch")
+-- This file's own project: a checkout in ~/.local/share/yarch, or /usr/share/yarch from the package.
+local root     = os.getenv("YARCH_PATH") or (debug.getinfo(1, "S").source:match("^@(.*)/default/hypr/yarch%.lua$"))
+                 or (home .. "/.local/share/yarch")
 local terminal = user.terminal or "ghostty"
 local browser  = user.browser or "firefox"
 local files    = user.files                       -- no file manager by default
 local menu     = "fuzzel --config ~/.local/state/yarch/fuzzel/fuzzel.ini" -- base + theme colours
 -- wallpaper, bars and notifications start through yarch, which merges defaults, theme and plugins
 local yarch    = root .. "/bin/yarch "
+
+-- The system keyboard layout: /etc/vconsole.conf carries XKBLAYOUT, XKBMODEL, XKBVARIANT and
+-- XKBOPTIONS next to the console KEYMAP (the installer and `localectl set-x11-keymap` write
+-- them). Without them the layout is US international. Override in ~/.config/hypr/hyprland.lua.
+local function system_keyboard()
+    local kb, f = {}, io.open("/etc/vconsole.conf", "r")
+    if f then
+        for line in f:lines() do
+            local key, value = line:match('^%s*(XKB%u+)%s*=%s*"?([^"]*)"?%s*$')
+            if key then kb[key] = value end
+        end
+        f:close()
+    end
+    if kb.XKBLAYOUT and kb.XKBLAYOUT ~= "" then
+        return { layout = kb.XKBLAYOUT, model = kb.XKBMODEL or "", variant = kb.XKBVARIANT or "", options = kb.XKBOPTIONS or "" }
+    end
+    return { layout = "us", model = "", variant = "intl", options = "" }
+end
+local keyboard = system_keyboard()
 
 -- ── monitors ─────────────────────────────────
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
@@ -96,8 +117,10 @@ hl.config({
     },
 
     input = {
-        kb_layout    = "us",
-        kb_variant   = "intl",
+        kb_layout    = keyboard.layout,
+        kb_variant   = keyboard.variant,
+        kb_model     = keyboard.model,
+        kb_options   = keyboard.options,
         follow_mouse = 1,
         sensitivity  = 0,
         accel_profile = "flat",
@@ -159,6 +182,7 @@ bind("SHIFT + V",      hl.dsp.window.float({ action = "toggle" })) -- SUPER+V is
 bind("P",              hl.dsp.window.pseudo())
 bind("J",              hl.dsp.layout("togglesplit"))
 bind("SHIFT + N",      exec("swaync-client -t -sw"))
+bind("ALT + Space",    exec(yarch .. "menu"))  -- theme, wallpaper, optional apps, update
 bind("T",              exec(yarch .. "theme menu"))
 bind("SHIFT + T",      exec(yarch .. "theme next"))
 bind("W",              exec(yarch .. "wallpaper next"))

@@ -28,11 +28,25 @@ Progress is one line per step; full output goes to
 | `YARCH_REF` | `main` | branch cloned/updated by `install.sh` |
 | `YARCH_THEME` | `retro` | initial theme, written only if `~/.config/yarch/theme` is absent |
 | `YARCH_DOTFILES` | empty | git URL applied with `yarch dotfiles <url>` (chezmoi) |
+| `YARCH_ARTCRAFT` | empty | optional ArtCraft apps to install: ids from `artcraft.apps` separated by commas, or `all` |
 | `YARCH_DRY_RUN` | `0` | `1` prints what would be done and changes nothing |
 | `YARCH_SKIP_AUR` | `0` | `1` skips paru and `aur.packages` |
 | `YARCH_SKIP_DEV` | `0` | `1` skips `dev.packages` |
 | `YARCH_WITH_QT` | `0` | `1` also installs `qt.packages` (Qt theming, dolphin) |
 | `YARCH_VERBOSE` | `0` | `1` also shows step output on the terminal |
+| `YARCH_USER_ONLY` | `0` | `1` runs only the per-user steps (seed, dotfiles, agents, apply) and never calls sudo. Set by the ISO installer, which installs the packages and does the system side itself; also the way to set up a second user on a Yarch machine: `YARCH_USER_ONLY=1 bash /usr/share/yarch/install/all.sh` |
+
+## Optional ArtCraft apps
+
+`artcraft.apps` is the catalogue of the ArtCraft creative apps (`id | GitHub repository |
+description`). They are not in any pacman repository: `yarch artcraft add <app>` downloads the
+Arch package from the app's latest GitHub release, checks its SHA-256 against the digest
+GitHub publishes for that file, and installs it with `pacman -U`. The upstream `.sig` files are
+not verified (their key is not shipped here), so the trust is in GitHub and the publisher's
+account. `steps/65-artcraft.sh` does this for the ids in `YARCH_ARTCRAFT`; a failure there is
+a warning, never a failed install. `steps/75-agents.sh` then runs `yarch agents`, which writes
+the Claude Code skills from `agents/claude/skills/` and registers one MCP server per installed
+app (see `docs/ARCHITECTURE.md`).
 
 ## Package lists
 

@@ -1,5 +1,11 @@
 # Login shell: make fish the user's login shell unless it already is.
 
+# The ISO installer (YARCH_USER_ONLY=1) has already done this as root, from packages.
+if [[ ${YARCH_USER_ONLY:-0} == 1 ]]; then
+    say "done by the system installer: skipping"
+    exit 0
+fi
+
 user=$(id -un)
 current=$(getent passwd "$user" | cut -d: -f7)
 if [[ ${current##*/} == fish ]]; then

@@ -22,6 +22,10 @@ export YARCH_SKIP_DEV=${YARCH_SKIP_DEV:-0}
 export YARCH_WITH_QT=${YARCH_WITH_QT:-0}
 export YARCH_VERBOSE=${YARCH_VERBOSE:-0}
 export YARCH_DOTFILES=${YARCH_DOTFILES:-}
+# 1: packages, services and login shell are already in place (the ISO installer did them
+# as root); run only the steps that set up this user. No sudo is used then.
+export YARCH_USER_ONLY=${YARCH_USER_ONLY:-0}
+export YARCH_ARTCRAFT=${YARCH_ARTCRAFT:-}
 
 # shellcheck source=helpers/common.sh
 source "$YARCH_PATH/install/helpers/common.sh"
@@ -40,7 +44,7 @@ for step in "${steps[@]}"; do
         die "step '${name#[0-9][0-9]-}' failed ($step). Details: $log. Fix it and rerun: the finished steps are skipped quickly."
     fi
     # Ask for the sudo password once, right after preflight, instead of mid-way.
-    if [[ $step == */00-preflight.sh ]] && ! is_dry_run; then
+    if [[ $step == */00-preflight.sh && ${YARCH_USER_ONLY:-0} != 1 ]] && ! is_dry_run; then
         # -n first: with passwordless sudo (the ISO install) "sudo -v" would still prompt.
         sudo -n true 2>/dev/null || sudo -v || die "sudo is needed for pacman and systemctl"
     fi
@@ -57,5 +61,6 @@ Yarch is installed. What next:
   1. Reboot (or log out) and log in to Hyprland.
   2. Pick a theme:          yarch theme menu     (SUPER+T)
   3. Bring your dotfiles:   yarch dotfiles <git-url>
+  4. Creative apps:         yarch artcraft list
   Check the setup any time: yarch doctor
 EOF

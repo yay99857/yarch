@@ -1,0 +1,26 @@
+# ArtCraft apps Yarch can install: open-source creative apps from github.com/storytold,
+# published as Arch packages on each repository's GitHub releases.
+#
+# One app per line: id | GitHub repository | description
+# The id is the command the package installs (`<id>`, and `<id>-cli` for the headless CLI
+# and MCP server). Read by `yarch artcraft` and by the ISO installer's app selection.
+# Optional by design: nothing here is in the base. See docs/ARCHITECTURE.md.
+
+artcraft-launcher | storytold/craft-launcher | Launcher: installs, updates and starts the apps below
+photocraft        | storytold/photocraft     | Edit photos and layered PSD documents
+lightcraft        | storytold/lightcraft     | Organise photos and develop raw files, non-destructively
+vectorcraft       | storytold/vectorcraft    | Draw and edit vector illustrations, SVG and PDF
+anicraft          | storytold/anicraft       | Draw and animate 2D vector art on a timeline
+designcraft       | storytold/designcraft    | Lay out magazines, books and print documents
+figcraft          | storytold/figcraft       | Design and prototype user interfaces
+filmcraft         | storytold/filmcraft      | Edit video, color and sound
+effectcraft       | storytold/effectcraft    | Motion graphics and visual effects compositor
+soundcraft        | storytold/soundcraft     | Record, edit and mix audio and MIDI
+wordcraft         | storytold/wordcraft      | Write and design documents; open and save Word files
+deckcraft         | storytold/deckcraft      | Create and present slide decks
+gridcraft         | storytold/gridcraft      | Calculate, analyse and chart data in workbooks
+pdfcraft          | storytold/pdfcraft       | Read, organize, combine, split and secure PDFs
+cadcraft          | storytold/cadcraft       | Computer-aided design and drafting
+materialcraft     | storytold/materialcraft  | Design procedural PBR materials with node graphs
+texturecraft      | storytold/texturecraft   | Paint PBR textures directly on 3D meshes
+craft-anything    | storytold/craft-anything | Find out how any software works, then craft your own
