@@ -1,0 +1,8 @@
+description = "Weather from wttr.in in the desktop widget"
+packages = ["curl", "jq"]
+
+[[waybar]]
+bar = "desktop"
+slot = "left"
+module = "custom/weather"
+after = "clock#big"

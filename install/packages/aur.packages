@@ -1,0 +1,6 @@
+# Yarch AUR packages: only what the defaults need and the official repos lack.
+# Installed by install/steps/20-aur.sh with paru (bootstrapped from paru-bin if no AUR
+# helper exists). Skipped entirely with YARCH_SKIP_AUR=1.
+
+# Cursor theme named in default/hypr/yarch.lua and gtk-settings.sh (Bibata-Modern-Classic).
+bibata-cursor-theme

@@ -1,0 +1,14 @@
+// signal 13: `agent-usage next|prev` and the background agy read refresh the module at once.
+{
+  "custom/agent-usage": {
+    "exec": "@plugin@/bin/agent-usage --waybar",
+    "return-type": "json",
+    "interval": 60,
+    "signal": 13,
+    "tooltip": true,
+    "on-click": "@plugin@/bin/agent-usage click",
+    "on-click-right": "xdg-open https://claude.ai/settings/usage",
+    "on-scroll-up": "@plugin@/bin/agent-usage next",
+    "on-scroll-down": "@plugin@/bin/agent-usage prev"
+  }
+}

@@ -1,0 +1,17 @@
+// desktop clock "widget" (bottom layer, does not capture clicks)
+// The weather comes from the yarch `weather` plugin.
+{
+  "name": "desktop",
+  "layer": "bottom",
+  "position": "left",
+  "exclusive": false,
+  "passthrough": true,
+  "width": 620,
+  "height": 300,
+  "margin-top": 130,
+  "margin-left": 90,
+  "modules-left": ["custom/day", "clock#big"],
+
+  "custom/day": { "exec": "date +'%A %d %B' | tr a-z A-Z", "interval": 60, "justify": "left", "align": 0, "tooltip": false },
+  "clock#big":  { "format": "{:%H:%M}", "justify": "left", "align": 0, "tooltip": false }
+}

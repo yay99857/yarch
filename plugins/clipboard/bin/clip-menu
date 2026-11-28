@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Clipboard history picker. The chosen item goes back to the clipboard.
+#   clip-menu          pick an item
+#   clip-menu delete   pick an item to delete
+#   clip-menu wipe     wipe the whole history
+pick() {
+    # hide cliphist's id column and give images a readable label
+    cliphist list |
+        sed -E 's/\t\[\[ binary data (.*) \]\]$/\t󰋩  image · \1/' |
+        fuzzel --config "${XDG_STATE_HOME:-$HOME/.local/state}/yarch/fuzzel/fuzzel.ini" --dmenu --with-nth=2 --accept-nth=1 --match-mode=fzf \
+               --width=72 --lines=12 --prompt "$1" --placeholder "$2"
+}
+case "${1:-}" in
+    wipe)   cliphist wipe ;;
+    delete) id=$(pick '󰆴  ' 'delete from history') && [ -n "$id" ] && cliphist list | grep -m1 "^$id	" | cliphist delete ;;
+    *)      id=$(pick '󰅍  ' 'clipboard history') && [ -n "$id" ] && cliphist decode "$id" | wl-copy ;;
+esac

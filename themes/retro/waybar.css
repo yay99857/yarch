@@ -1,0 +1,58 @@
+/* retro: full-width bar flush with the top edge, ink rule underneath, modules as divided cells. */
+* {
+  font-family: "IBM Plex Mono", "Symbols Nerd Font Mono";
+  font-weight: 600;
+  border-radius: 0;
+}
+window#waybar {
+  background: @bg;
+  border: none;
+  border-bottom: 2px solid @border;
+  color: @text;
+}
+.modules-center { padding: 0 10px; }
+
+tooltip {
+  background: @bg;
+  border: 2px solid @border;
+  border-radius: 0;
+}
+tooltip label { color: @text; }
+
+#workspaces { margin-left: 0; }
+#workspaces button {
+  padding: 0 10px;
+  color: @text_dim;
+  border-bottom: none;
+  border-right: 2px solid @border;
+}
+#workspaces button.active {
+  background: @border;
+  color: @bg;
+  border-bottom: none;
+}
+#workspaces button.urgent { background: @error; color: @on_accent; }
+#workspaces button:hover { background: @bg_alt; color: @text; }
+#window { color: @text; margin: 0 10px; }
+
+#clock.date { color: @text_dim; }
+#clock.time { color: @text; }
+
+/* each right-hand module is a cell with a divider */
+#custom-tray-toggle, #tray, #idle_inhibitor, #custom-notif, #bluetooth, #network, #pulseaudio, #custom-agent-usage {
+  color: @text;
+  border-left: 2px solid @border;
+  padding: 0 10px;
+  margin: 0;
+}
+#custom-tray-toggle { color: @text_dim; padding: 0 8px; }
+#custom-tray-toggle:hover { background: @bg_alt; color: @text; }
+#idle_inhibitor.activated { background: @warn; color: @text_bright; }
+#pulseaudio.muted, #bluetooth.off { color: @text_faint; }
+
+#custom-agent-usage { background: transparent; border-radius: 0; }
+#custom-agent-usage:hover { background: @bg_alt; }
+#custom-agent-usage.warning  { background: @warn;  color: @text_bright; }
+#custom-agent-usage.critical { background: @error; color: @on_accent; }
+#custom-agent-usage.stale, #custom-agent-usage.empty { background: transparent; color: @text_faint; }
+window#waybar.empty #window { margin: 0; padding: 0; }

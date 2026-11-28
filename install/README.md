@@ -1,0 +1,62 @@
+# Yarch installer
+
+Installs Yarch on an existing Arch Linux system (x86_64), as your normal user.
+
+## Run
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/yay99857/yarch/main/install.sh | bash
+```
+
+`install.sh` installs git if needed, clones the repo to `~/.local/share/yarch` (or
+fast-forwards it) and runs `install/all.sh`. From a checkout you can run that directly:
+
+```sh
+bash install/all.sh                   # uses the checkout it lives in as YARCH_PATH
+YARCH_DRY_RUN=1 bash install/all.sh   # print every command, change nothing
+```
+
+Progress is one line per step; full output goes to
+`${XDG_STATE_HOME:-~/.local/state}/yarch/install.log` with start/end timestamps.
+
+## Environment
+
+| Variable | Default | Effect |
+|---|---|---|
+| `YARCH_PATH` | `~/.local/share/yarch` | where the project checkout lives |
+| `YARCH_REPO` | `https://github.com/yay99857/yarch.git` | repo cloned by `install.sh` |
+| `YARCH_REF` | `main` | branch cloned/updated by `install.sh` |
+| `YARCH_THEME` | `retro` | initial theme, written only if `~/.config/yarch/theme` is absent |
+| `YARCH_DOTFILES` | empty | git URL applied with `yarch dotfiles <url>` (chezmoi) |
+| `YARCH_DRY_RUN` | `0` | `1` prints what would be done and changes nothing |
+| `YARCH_SKIP_AUR` | `0` | `1` skips paru and `aur.packages` |
+| `YARCH_SKIP_DEV` | `0` | `1` skips `dev.packages` |
+| `YARCH_WITH_QT` | `0` | `1` also installs `qt.packages` (Qt theming, dolphin) |
+| `YARCH_VERBOSE` | `0` | `1` also shows step output on the terminal |
+
+## Package lists
+
+`packages/*.packages`: one name per line, `#` comments. `base` is the desktop, `dev`
+the developer toolkit, `qt` optional Qt/KDE pieces, `aur` AUR-only packages. Only
+official-repo names go in `base`, `dev` and `qt`, and every `base` entry needs a reason
+that holds for nearly every user.
+
+## Adding a step
+
+Create `steps/NN-name.sh`; steps run in `NN` order. A step is sourced into a fresh
+`bash -eEuo pipefail` with `helpers/common.sh` already loaded, so it can use `say`,
+`warn`, `die`, `run`, `as_root`, `write_file`, `root_write`, `list_packages` and
+`missing_packages`. Rules:
+
+- No questions: read input from environment variables with defaults.
+- Idempotent: check first, act only on what is missing, say what was kept.
+- Every change goes through `run`/`as_root`/`write_file`/`root_write` so dry-run holds.
+- `sudo` only through `as_root`, and only for pacman and systemctl (plus the greetd
+  config file in `50-services.sh`).
+- `exit 0` ends the step early as a success; any failing command fails it.
+
+## Rerunning
+
+Always safe. Packages already installed are skipped, files already in `~/.config` are
+never overwritten, existing services, login manager and login shell are left alone.
+After a failure, read the log, fix the cause and run the same command again.

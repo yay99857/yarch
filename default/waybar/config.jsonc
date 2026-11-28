@@ -1,0 +1,83 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 30,
+  "spacing": 0,
+
+  "modules-left": ["hyprland/workspaces", "hyprland/window"],
+  "modules-center": ["clock#date", "clock#time"],
+  "modules-right": ["group/tray-drawer", "custom/notif", "bluetooth", "network", "pulseaudio"],
+
+  "hyprland/workspaces": {
+    "format": "{name}",
+    "on-click": "activate",
+    "sort-by-number": true
+  },
+  "hyprland/window": {
+    "format": "{class}",
+    "rewrite": { "com.mitchellh.ghostty": "Ghostty", "(.*)": "$1" },
+    "separate-outputs": true
+  },
+
+  "clock#date": { "format": "{:%a %d %b}", "tooltip": false },
+  "clock#time": {
+    "format": "{:%H:%M}",
+    "tooltip-format": "<tt>{calendar}</tt>",
+    "calendar": { "mode": "month", "format": { "today": "<b><u>{}</u></b>" } }
+  },
+
+  // collapsible tray: the chevron is the handle, click it to show/hide the rest
+  "group/tray-drawer": {
+    "orientation": "inherit",
+    "drawer": { "transition-duration": 200, "click-to-reveal": true, "transition-left-to-right": true },
+    "modules": ["custom/tray-toggle", "tray", "idle_inhibitor"]
+  },
+  "custom/tray-toggle": { "format": "󰅁", "tooltip-format": "Show / hide tray" },
+  "tray": { "icon-size": 14, "spacing": 8 },
+  "idle_inhibitor": {
+    "format": "{icon}",
+    "format-icons": { "activated": "󰅶", "deactivated": "󰾪" },
+    "tooltip-format-activated": "Screen stays awake",
+    "tooltip-format-deactivated": "Normal idle"
+  },
+  "custom/notif": {
+    "tooltip": false,
+    "format": "{icon}",
+    "format-icons": {
+      "notification": "󰂚<span foreground='#eba0b3'><sup></sup></span>",
+      "none": "󰂜",
+      "dnd-notification": "󰂛", "dnd-none": "󰂛",
+      "inhibited-notification": "󰂚", "inhibited-none": "󰂜",
+      "dnd-inhibited-notification": "󰂛", "dnd-inhibited-none": "󰂛"
+    },
+    "return-type": "json",
+    "exec": "swaync-client -swb",
+    "on-click": "swaync-client -t -sw",
+    "on-click-right": "swaync-client -d -sw",
+    "escape": true
+  },
+  "bluetooth": {
+    "format": "󰂯",
+    "format-off": "󰂲",
+    "format-disabled": "",
+    "format-connected": "󰂱",
+    "tooltip-format-connected": "{device_enumerate}",
+    "on-click": "blueman-manager",
+    "tooltip-format": "Bluetooth  (SUPER+M)"
+  },
+  "network": {
+    "format-wifi": "󰤨",
+    "format-ethernet": "󰈀",
+    "format-disconnected": "󰤭",
+    "tooltip-format": "{ifname}  {ipaddr}\n {bandwidthDownBytes}   {bandwidthUpBytes}",
+    "on-click": "ghostty --class=dev.yarch.wifi -e nmtui-connect",
+    "interval": 3
+  },
+  "pulseaudio": {
+    "format": "{icon} {volume}%",
+    "format-muted": "󰝟",
+    "format-icons": { "default": ["󰕿", "󰖀", "󰕾"] },
+    "on-click": "pavucontrol",
+    "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+  }
+}

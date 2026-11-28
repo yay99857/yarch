@@ -1,0 +1,17 @@
+* { font-family: "Inter", "Symbols Nerd Font"; font-size: 13px; }
+.notification-row { outline: none; }
+.notification, .control-center {
+  background: alpha(@bg, 0.95);
+  border: 1px solid @border;
+  border-radius: 10px;
+  color: @text;
+}
+.notification { padding: 6px; margin: 6px; box-shadow: none; }
+.notification-content { padding: 6px; }
+.summary { color: @text_bright; font-weight: 600; }
+.body, .time { color: @text_dim; }
+.close-button { background: @border; color: @text; border-radius: 50%; }
+.control-center { margin: 10px; }
+.widget-title > button, .widget-dnd > switch { background: @border; color: @text; border-radius: 8px; }
+.widget-dnd > switch:checked { background: @accent; }
+.notification.critical { border-color: @error; }

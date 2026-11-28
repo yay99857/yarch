@@ -1,0 +1,5 @@
+#custom-weather {
+  font-family: "Inter";
+  font-size: 21px;
+  color: @text_dim;
+}

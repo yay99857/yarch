@@ -1,0 +1,16 @@
+* { border: none; min-height: 0; }
+window#waybar { background: transparent; }
+#custom-day {
+  font-family: "IBM Plex Mono";
+  font-size: 15px;
+  letter-spacing: 4px;
+  color: @text_dim;
+}
+#clock.big {
+  font-family: "Inter";
+  font-weight: 300;
+  font-size: 150px;
+  color: @text_bright;
+  margin-top: -14px;
+  margin-bottom: -10px;
+}

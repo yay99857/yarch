@@ -1,0 +1,34 @@
+description = "Amber phosphor monitor, dark"
+base = "retro"          # shape (windows, bar, notifications) inherited from retro
+scheme = "dark"
+
+[colors]
+bg             = "#241a0f"
+bg_alt         = "#3a2a16"
+view           = "#1a1208"
+border         = "#ffb000"
+text           = "#ffb000"
+text_dim       = "#c48a14"
+text_faint     = "#7d5a17"
+text_bright    = "#ffd27a"
+accent         = "#ff7a1a"
+on_accent      = "#1a1208"
+warn           = "#ffd24a"
+error          = "#ff5a3c"
+ok             = "#c8d43a"
+track          = "#4a3518"
+shadow         = "#0a0703"
+frame          = "#ffb000"
+frame_inactive = "#7d5a17"
+desk           = "#ffb000"
+desktop        = "#1a1208"
+
+[terminal]
+background = "#1a1208"
+foreground = "#ffb000"
+cursor = "#ffd27a"
+selection_background = "#ffb000"
+selection_foreground = "#1a1208"
+opacity = 1.0
+palette = ["#1a1208", "#ff5a3c", "#c8d43a", "#ffd24a", "#d9a066", "#ff8a5c", "#e8c170", "#ffb000",
+           "#7d5a17", "#ff7d63", "#dbe56a", "#ffe07a", "#e8b98a", "#ffa585", "#f2d494", "#ffe9b8"]

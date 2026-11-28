@@ -1,0 +1,38 @@
+name: registry
+
+on:
+  pull_request:
+    paths:
+      - "registry/**"
+      - ".github/workflows/registry.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validator self-test
+        run: python3 -I registry/validate.py --self-test
+
+      - name: Validate registry.json
+        run: python3 -I registry/validate.py registry/registry.json
+
+      - name: Check changed entries (fetch pinned commits, read only)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base="$RUNNER_TEMP/base-registry.json"
+          if ! git show "$BASE_SHA:registry/registry.json" > "$base" 2>/dev/null; then
+            echo '{"schema": 1, "plugins": [], "retired": []}' > "$base"
+          fi
+          python3 -I registry/validate.py registry/registry.json --online --base "$base"

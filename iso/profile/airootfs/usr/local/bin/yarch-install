@@ -1,0 +1,646 @@
+#!/usr/bin/env bash
+# yarch-install: the Yarch live installer.
+#
+# Installs a base Arch Linux system to one whole disk (which is ERASED), then runs the
+# Yarch installer (install/all.sh) for the new user inside arch-chroot.
+#
+#   yarch-install              interactive install (run as root on the live ISO)
+#   yarch-install --dry-run    print every command instead of running it; never touches
+#                              a disk, works as a normal user (reads lsblk only)
+#
+# Answers can be preseeded from a KEY=value file (see iso/README.md). The first of these
+# that exists is used: $YARCH_CONF, /yarch.conf, /run/archiso/bootmnt/yarch.conf.
+# Keys present in the file are not asked; keys missing from it are asked as usual.
+#
+# Testing-only environment (honoured with --dry-run only):
+#   YARCH_FIRMWARE=uefi|bios   force the firmware mode
+set -euo pipefail
+
+DRY_RUN=0
+TARGET=/mnt
+ISO_DEFAULTS=/etc/yarch-iso.conf
+LOCAL_SOURCE=/usr/share/yarch
+LOG=/tmp/yarch-install.log
+TEMP_SUDOERS=""
+CRYPT_NAME=root
+DESTRUCTIVE=0
+
+usage() {
+    sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+for arg in "$@"; do
+    case "$arg" in
+        --dry-run) DRY_RUN=1 ;;
+        -h | --help) usage; exit 0 ;;
+        *) echo "yarch-install: unknown argument: $arg" >&2; usage >&2; exit 2 ;;
+    esac
+done
+
+# ----------------------------------------------------------------------------- output
+
+say() { printf '%s\n' "$*" >&2; }
+step() { printf '\n==> %s\n' "$*" >&2; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+# Print a command the way it would be typed.
+show_cmd() {
+    local out="+" a
+    for a in "$@"; do out+=" $(printf '%q' "$a")"; done
+    printf '%s\n' "$out"
+}
+
+# run CMD...: execute, or print in dry-run mode.
+run() {
+    if ((DRY_RUN)); then show_cmd "$@"; else "$@"; fi
+}
+
+# run_secret LABEL SECRET CMD...: feed SECRET on stdin to CMD; the secret is never printed.
+run_secret() {
+    local label=$1 secret=$2
+    shift 2
+    if ((DRY_RUN)); then
+        printf '%s  <<< [%s]\n' "$(show_cmd "$@")" "$label"
+    else
+        printf '%s' "$secret" | "$@"
+    fi
+}
+
+# run_append FILE CMD...: append the output of CMD to FILE.
+run_append() {
+    local file=$1
+    shift
+    if ((DRY_RUN)); then
+        printf '%s >> %s\n' "$(show_cmd "$@")" "$file"
+    else
+        "$@" >>"$file"
+    fi
+}
+
+# write_file PATH MODE CONTENT: create or replace a file with exact content.
+write_file() {
+    local path=$1 mode=$2 content=$3
+    if ((DRY_RUN)); then
+        printf '+ write %s (mode %s)\n' "$path" "$mode"
+        printf '%s\n' "$content" | sed 's/^/|   /'
+    else
+        install -d -m 0755 "$(dirname "$path")"
+        printf '%s\n' "$content" >"$path"
+        chmod "$mode" "$path"
+    fi
+}
+
+# capture VAR PLACEHOLDER CMD...: VAR=$(CMD); in dry-run VAR=PLACEHOLDER.
+capture() {
+    local -n _out=$1
+    local placeholder=$2
+    shift 2
+    if ((DRY_RUN)); then
+        show_cmd "$@"
+        _out=$placeholder
+    else
+        _out=$("$@")
+    fi
+}
+
+# in_chroot CMD...: run CMD inside the target system.
+in_chroot() { run arch-chroot "$TARGET" "$@"; }
+
+# as_user CMD...: run CMD inside the target system as the new user.
+as_user() { in_chroot runuser -u "$USERNAME" -- "$@"; }
+
+# ----------------------------------------------------------------------------- preseed
+
+declare -A CONF=()
+CONF_FILE=""
+
+load_conf() {
+    local f line key value
+    for f in "${YARCH_CONF:-}" /yarch.conf /run/archiso/bootmnt/yarch.conf; do
+        [[ -n "$f" && -r "$f" ]] || continue
+        CONF_FILE=$f
+        break
+    done
+    [[ -n "$CONF_FILE" ]] || return 0
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line=${line%$'\r'}
+        [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+        [[ "$line" =~ ^[[:space:]]*([A-Z_]+)=(.*)$ ]] || die "$CONF_FILE: cannot parse line: $line"
+        key=${BASH_REMATCH[1]}
+        value=${BASH_REMATCH[2]}
+        # Strip one pair of surrounding quotes; the file is parsed, never sourced.
+        if [[ "$value" =~ ^\"(.*)\"$ || "$value" =~ ^\'(.*)\'$ ]]; then value=${BASH_REMATCH[1]}; fi
+        case "$key" in
+            DISK | USERNAME | PASSWORD | PASSWORD_HASH | HOSTNAME | TIMEZONE | KEYMAP | ENCRYPT | \
+                LUKS_PASSWORD | DOTFILES | AUTO_ERASE | REPO | REF | SOURCE) CONF[$key]=$value ;;
+            *) die "$CONF_FILE: unknown key: $key" ;;
+        esac
+    done <"$CONF_FILE"
+}
+
+# ----------------------------------------------------------------------------- prompts
+
+# read_line VAR: read one line from stdin; a closed stdin is fatal (no silent defaults).
+read_line() {
+    local -n _line=$1
+    IFS= read -r _line || die "input closed while waiting for an answer"
+}
+
+# ask VAR KEY PROMPT DEFAULT VALIDATOR
+#   Uses CONF[KEY] when preseeded, otherwise asks until VALIDATOR accepts the answer.
+ask() {
+    local -n _var=$1
+    local key=$2 prompt=$3 default=$4 validator=$5 _ask_answer
+    if [[ -n "${CONF[$key]+set}" ]]; then
+        _ask_answer=${CONF[$key]}
+        "$validator" "$_ask_answer" || die "${CONF_FILE}: invalid $key: '$_ask_answer'"
+        say "$prompt: $_ask_answer (from $CONF_FILE)"
+        _var=$_ask_answer
+        return
+    fi
+    while true; do
+        if [[ -n "$default" ]]; then printf '%s [%s]: ' "$prompt" "$default" >&2; else printf '%s: ' "$prompt" >&2; fi
+        read_line _ask_answer
+        [[ -t 0 ]] || say "$_ask_answer"
+        [[ -n "$_ask_answer" ]] || _ask_answer=$default
+        if "$validator" "$_ask_answer"; then
+            _var=$_ask_answer
+            return
+        fi
+    done
+}
+
+# ask_yes_no VAR KEY PROMPT DEFAULT(yes|no)
+ask_yes_no() {
+    local -n _yn=$1
+    local key=$2 prompt=$3 default=$4 _yn_answer
+    ask _yn_answer "$key" "$prompt (yes/no)" "$default" valid_yes_no
+    case "${_yn_answer,,}" in y | yes) _yn=yes ;; *) _yn=no ;; esac
+}
+
+# ask_secret VAR PROMPT ALLOW_EMPTY: hidden input, asked twice.
+ask_secret() {
+    local -n _secret=$1
+    local prompt=$2 allow_empty=${3:-no} first second
+    while true; do
+        printf '%s: ' "$prompt" >&2
+        IFS= read -rs first || die "input closed while waiting for a password"
+        printf '\n' >&2
+        if [[ -z "$first" ]]; then
+            if [[ "$allow_empty" == yes ]]; then _secret=""; return; fi
+            say "  It cannot be empty."
+            continue
+        fi
+        printf 'Repeat: ' >&2
+        IFS= read -rs second || die "input closed while waiting for a password"
+        printf '\n' >&2
+        if [[ "$first" == "$second" ]]; then
+            _secret=$first
+            return
+        fi
+        say "  They do not match, try again."
+    done
+}
+
+# ----------------------------------------------------------------------------- validators
+
+valid_yes_no() { [[ "${1,,}" =~ ^(y|yes|n|no)$ ]] || { say "  Answer yes or no."; return 1; }; }
+
+valid_keymap() {
+    [[ "$1" =~ ^[A-Za-z0-9_.-]+$ ]] || { say "  Not a keymap name."; return 1; }
+    # Only check when the keymap tree exists (it does on the live ISO).
+    if [[ -d /usr/share/kbd/keymaps ]] &&
+        [[ -z "$(find /usr/share/kbd/keymaps -name "$1.map*" -print -quit 2>/dev/null)" ]]; then
+        say "  Unknown keymap '$1' (list them with: localectl list-keymaps)."
+        return 1
+    fi
+}
+
+valid_timezone() {
+    [[ "$1" =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ && -f "/usr/share/zoneinfo/$1" ]] ||
+        { say "  Unknown timezone '$1' (examples: UTC, Europe/Berlin, America/Sao_Paulo)."; return 1; }
+}
+
+valid_hostname() {
+    [[ "$1" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] ||
+        { say "  Use letters, digits and '-' (max 63 characters)."; return 1; }
+}
+
+valid_username() {
+    [[ "$1" =~ ^[a-z_][a-z0-9_-]{0,31}$ && "$1" != root ]] ||
+        { say "  Use lowercase letters, digits, '_' and '-', starting with a letter (not 'root')."; return 1; }
+}
+
+valid_url_or_empty() {
+    [[ -z "$1" || "$1" =~ ^(https?|ssh|git)://[^[:space:]]+$ || "$1" =~ ^[A-Za-z0-9._-]+@[^[:space:]]+:[^[:space:]]+$ ]] ||
+        { say "  Enter a git URL (https://..., ssh://..., git@host:path) or leave it empty."; return 1; }
+}
+
+valid_source() { [[ "$1" == git || "$1" == local ]] || { say "  Use 'git' or 'local'."; return 1; }; }
+valid_nonempty() { [[ -n "$1" ]] || { say "  It cannot be empty."; return 1; }; }
+
+DISKS=()
+valid_disk() {
+    local d
+    for d in "${DISKS[@]}"; do [[ "$d" == "$1" ]] && return 0; done
+    say "  Not one of the listed disks: '$1'."
+    return 1
+}
+
+# ----------------------------------------------------------------------------- helpers
+
+# part DISK N: path of partition N (sda -> sda1, nvme0n1 -> nvme0n1p1).
+part() {
+    if [[ "$1" =~ [0-9]$ ]]; then printf '%sp%s' "$1" "$2"; else printf '%s%s' "$1" "$2"; fi
+}
+
+detect_firmware() {
+    if ((DRY_RUN)) && [[ -n "${YARCH_FIRMWARE:-}" ]]; then
+        [[ "$YARCH_FIRMWARE" == uefi || "$YARCH_FIRMWARE" == bios ]] || die "YARCH_FIRMWARE must be uefi or bios"
+        FIRMWARE=$YARCH_FIRMWARE
+    elif [[ -d /sys/firmware/efi/efivars ]]; then
+        FIRMWARE=uefi
+    else
+        FIRMWARE=bios
+    fi
+    if [[ "$FIRMWARE" == uefi && -r /sys/firmware/efi/fw_platform_size ]] &&
+        [[ "$(</sys/firmware/efi/fw_platform_size)" == 32 ]]; then
+        die "32-bit UEFI is not supported by this installer."
+    fi
+}
+
+detect_microcode() {
+    MICROCODE=""
+    local vendor
+    vendor=$(awk -F': ' '/^vendor_id/ {print $2; exit}' /proc/cpuinfo 2>/dev/null || true)
+    case "$vendor" in
+        GenuineIntel) MICROCODE=intel-ucode ;;
+        AuthenticAMD) MICROCODE=amd-ucode ;;
+    esac
+}
+
+# Disks that may be installed to: whole disks, not the live boot medium, not zram/loop/rom.
+list_disks() {
+    local boot_dev="" name type
+    boot_dev=$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null || true)
+    if [[ -n "$boot_dev" ]]; then boot_dev=/dev/$(lsblk -no PKNAME "$boot_dev" 2>/dev/null | head -n1); fi
+    DISKS=()
+    while read -r name type; do
+        [[ "$type" == disk ]] || continue
+        [[ "$name" == /dev/zram* || "$name" == /dev/loop* ]] && continue
+        [[ "$name" == "$boot_dev" ]] && continue
+        DISKS+=("$name")
+    done < <(lsblk -dpno NAME,TYPE)
+}
+
+check_network() {
+    local i choice
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        if curl -fsS --max-time 5 -o /dev/null https://archlinux.org 2>/dev/null; then
+            say "Network: online."
+            return 0
+        fi
+        ((DRY_RUN)) && { warn "network is offline (ignored in dry-run)"; return 0; }
+        ((i == 1)) && say "Waiting for the network (ethernet usually comes up on its own)..."
+        sleep 2
+    done
+    while true; do
+        say ""
+        say "No network. This installer downloads packages, so it needs one."
+        say "  Wi-Fi:  iwctl station wlan0 scan; iwctl station wlan0 get-networks"
+        say "          iwctl --passphrase '<pass>' station wlan0 connect '<SSID>'"
+        say "  Check:  ip link; ip addr"
+        printf 'Press Enter to retry, s for a shell (exit it to come back), q to quit: ' >&2
+        read_line choice
+        case "$choice" in
+            s | S) bash -i </dev/tty >/dev/tty 2>&1 || true ;;
+            q | Q) die "aborted: no network" ;;
+        esac
+        if curl -fsS --max-time 5 -o /dev/null https://archlinux.org 2>/dev/null; then
+            say "Network: online."
+            return 0
+        fi
+    done
+}
+
+cleanup() {
+    local rc=$?
+    if [[ -n "$TEMP_SUDOERS" ]]; then
+        run rm -f "$TEMP_SUDOERS"
+        TEMP_SUDOERS=""
+    fi
+    if ((rc != 0)); then
+        say ""
+        if ((DESTRUCTIVE)); then
+            say "yarch-install failed (exit $rc). Nothing more will be changed."
+            ((DRY_RUN)) || say "Log: $LOG. The target may still be mounted at $TARGET for inspection."
+        else
+            say "yarch-install stopped (exit $rc) before touching any disk."
+        fi
+    fi
+}
+trap cleanup EXIT
+
+# ----------------------------------------------------------------------------- start
+
+load_conf
+if ((!DRY_RUN)); then
+    ((EUID == 0)) || die "run as root (on the live ISO you already are), or use --dry-run"
+    exec > >(tee -a "$LOG") 2>&1
+fi
+
+YARCH_REPO=https://github.com/yay99857/yarch.git
+YARCH_REF=main
+if [[ -r "$ISO_DEFAULTS" ]]; then
+    # Written by iso/build.sh: only YARCH_REPO= and YARCH_REF= lines.
+    while IFS='=' read -r k v; do
+        case "$k" in YARCH_REPO) YARCH_REPO=$v ;; YARCH_REF) YARCH_REF=$v ;; esac
+    done <"$ISO_DEFAULTS"
+fi
+YARCH_REPO=${CONF[REPO]:-$YARCH_REPO}
+YARCH_REF=${CONF[REF]:-$YARCH_REF}
+DEFAULT_SOURCE=git
+[[ -f "$LOCAL_SOURCE/install/all.sh" ]] && DEFAULT_SOURCE=local
+SOURCE=${CONF[SOURCE]:-$DEFAULT_SOURCE}
+valid_source "$SOURCE" || die "invalid SOURCE: $SOURCE"
+if [[ "$SOURCE" == local && ! -f "$LOCAL_SOURCE/install/all.sh" ]]; then
+    ((DRY_RUN)) && warn "$LOCAL_SOURCE is missing (ignored in dry-run)" ||
+        die "SOURCE=local but this ISO has no embedded $LOCAL_SOURCE (build with --local)"
+fi
+
+cat >&2 <<'EOF'
+
+        /\
+       /  \
+      /    \
+     / \  / \
+    /   \/   \
+   /    ||    \
+  /_-'' || ''-_\
+
+  Yarch: Arch Linux for developers
+
+  This installs Arch Linux + Yarch to one whole disk. That disk will be ERASED.
+  Press Ctrl+C at any question to abort; nothing is changed until you confirm.
+EOF
+((DRY_RUN)) && say "  DRY RUN: commands are printed, nothing is executed."
+[[ -n "$CONF_FILE" ]] && say "  Preseeded answers: $CONF_FILE"
+
+step "Checking the system"
+detect_firmware
+detect_microcode
+say "Firmware: $FIRMWARE$( [[ $FIRMWARE == uefi ]] && echo ' (systemd-boot)' || echo ' (GRUB)')"
+say "CPU microcode: ${MICROCODE:-none detected}"
+check_network
+
+# ----------------------------------------------------------------------------- questions
+
+step "Questions"
+ask KEYMAP KEYMAP "Keyboard layout" us valid_keymap
+((DRY_RUN)) || loadkeys "$KEYMAP" || warn "could not load keymap $KEYMAP in the live system"
+ask TIMEZONE TIMEZONE "Timezone" UTC valid_timezone
+ask HOST_NAME HOSTNAME "Hostname" yarch valid_hostname
+ask USERNAME USERNAME "Username" "" valid_username
+
+PASSWORD=${CONF[PASSWORD]:-}
+PASSWORD_HASH=${CONF[PASSWORD_HASH]:-}
+if [[ -n "$PASSWORD_HASH" ]]; then
+    [[ "$PASSWORD_HASH" == \$* ]] || die "$CONF_FILE: PASSWORD_HASH must be a crypt(3) hash (openssl passwd -6)"
+    say "Password: hash from $CONF_FILE"
+elif [[ -n "$PASSWORD" ]]; then
+    say "Password: from $CONF_FILE"
+else
+    ask_secret PASSWORD "Password for $USERNAME"
+fi
+
+list_disks
+((${#DISKS[@]} > 0)) || die "no installable disk found (lsblk shows no whole disks)"
+if [[ -z "${CONF[DISK]+set}" ]]; then
+    say ""
+    say "Disks:"
+    lsblk -dpno NAME,SIZE,TRAN,MODEL "${DISKS[@]}" | sed 's/^/  /' >&2
+fi
+DEFAULT_DISK=""
+((${#DISKS[@]} == 1)) && DEFAULT_DISK=${DISKS[0]}
+ask DISK DISK "Target disk (full path, it will be ERASED)" "$DEFAULT_DISK" valid_disk
+
+ask_yes_no ENCRYPT ENCRYPT "Encrypt the disk with LUKS" no
+LUKS_PASSWORD=""
+if [[ "$ENCRYPT" == yes ]]; then
+    if [[ -n "${CONF[LUKS_PASSWORD]:-}" ]]; then
+        LUKS_PASSWORD=${CONF[LUKS_PASSWORD]}
+        say "Encryption passphrase: from $CONF_FILE"
+    elif [[ -n "$PASSWORD" ]]; then
+        ask_secret LUKS_PASSWORD "Encryption passphrase (Enter = same as the user password)" yes
+        [[ -n "$LUKS_PASSWORD" ]] || LUKS_PASSWORD=$PASSWORD
+    else
+        ask_secret LUKS_PASSWORD "Encryption passphrase"
+    fi
+fi
+
+ask DOTFILES DOTFILES "Personal dotfiles git URL (optional, Enter to skip)" "" valid_url_or_empty
+
+# ----------------------------------------------------------------------------- confirm
+
+if [[ "$FIRMWARE" == uefi ]]; then
+    P_ESP=$(part "$DISK" 1)
+    P_ROOT=$(part "$DISK" 2)
+    LAYOUT="$P_ESP 1 GiB EFI system (/boot), $P_ROOT rest"
+else
+    P_BIOSGRUB=$(part "$DISK" 1)
+    P_BOOT=$(part "$DISK" 2)
+    P_ROOT=$(part "$DISK" 3)
+    LAYOUT="$P_BIOSGRUB 1 MiB bios_grub, $P_BOOT 1 GiB ext4 (/boot), $P_ROOT rest"
+fi
+[[ "$ENCRYPT" == yes ]] && LAYOUT+=" (LUKS2 -> /dev/mapper/$CRYPT_NAME, ext4 /)" || LAYOUT+=" (ext4 /)"
+if [[ "$SOURCE" == local ]]; then YARCH_FROM="embedded copy ($LOCAL_SOURCE)"; else YARCH_FROM="$YARCH_REPO @ $YARCH_REF"; fi
+
+cat >&2 <<EOF
+
+Summary
+  Disk        $DISK  <-- EVERYTHING ON IT WILL BE ERASED
+  Layout      $LAYOUT
+  Firmware    $FIRMWARE
+  Keymap      $KEYMAP
+  Timezone    $TIMEZONE
+  Hostname    $HOST_NAME
+  User        $USERNAME (wheel, sudo)
+  Encryption  $ENCRYPT
+  Dotfiles    ${DOTFILES:-none}
+  Yarch from  $YARCH_FROM
+EOF
+
+if [[ "${CONF[AUTO_ERASE]:-no}" == yes && -n "${CONF[DISK]:-}" ]]; then
+    say ""
+    say "AUTO_ERASE=yes in $CONF_FILE: erasing $DISK without asking."
+else
+    say ""
+    printf 'Type ERASE to wipe %s and install, anything else aborts: ' "$DISK" >&2
+    read_line CONFIRM
+    [[ "$CONFIRM" == ERASE ]] || die "aborted, nothing was changed"
+fi
+
+# =============================================================================
+# Everything below is destructive and only reachable after the confirmation.
+# =============================================================================
+
+DESTRUCTIVE=1
+if ((!DRY_RUN)); then
+    [[ -b "$DISK" ]] || die "$DISK is not a block device"
+    if lsblk -nro MOUNTPOINTS "$DISK" | grep -q .; then
+        die "$DISK has mounted partitions; unmount them first (lsblk $DISK)"
+    fi
+fi
+
+step "Partitioning $DISK"
+run wipefs --all --force "$DISK"
+run sgdisk --zap-all "$DISK"
+if [[ "$ENCRYPT" == yes ]]; then ROOT_TYPE=8309; else ROOT_TYPE=8304; fi
+if [[ "$FIRMWARE" == uefi ]]; then
+    run sgdisk -n 1:0:+1G -t 1:ef00 -c 1:EFI -n "2:0:0" -t "2:$ROOT_TYPE" -c 2:root "$DISK"
+else
+    run sgdisk -n 1:0:+1M -t 1:ef02 -c 1:bios_grub -n 2:0:+1G -t 2:8300 -c 2:boot \
+        -n "3:0:0" -t "3:$ROOT_TYPE" -c 3:root "$DISK"
+fi
+run partprobe "$DISK"
+run udevadm settle
+
+step "Filesystems"
+if [[ "$ENCRYPT" == yes ]]; then
+    run_secret "encryption passphrase" "$LUKS_PASSWORD" \
+        cryptsetup luksFormat --type luks2 --batch-mode --key-file=- "$P_ROOT"
+    run_secret "encryption passphrase" "$LUKS_PASSWORD" \
+        cryptsetup open --key-file=- "$P_ROOT" "$CRYPT_NAME"
+    ROOT_DEV=/dev/mapper/$CRYPT_NAME
+else
+    ROOT_DEV=$P_ROOT
+fi
+run mkfs.ext4 -F -L yarch "$ROOT_DEV"
+if [[ "$FIRMWARE" == uefi ]]; then
+    run mkfs.fat -F 32 -n EFI "$P_ESP"
+else
+    run mkfs.ext4 -F -L boot "$P_BOOT"
+fi
+
+step "Mounting"
+run mount "$ROOT_DEV" "$TARGET"
+if [[ "$FIRMWARE" == uefi ]]; then
+    run mount --mkdir -o fmask=0077,dmask=0077 "$P_ESP" "$TARGET/boot"
+else
+    run mount --mkdir "$P_BOOT" "$TARGET/boot"
+fi
+
+step "Installing the base system"
+if ((!DRY_RUN)); then
+    # pacman-init (the live keyring) may still be running right after boot.
+    systemctl is-system-running --wait >/dev/null 2>&1 || true
+fi
+PACKAGES=(base linux linux-firmware networkmanager sudo git)
+[[ -n "$MICROCODE" ]] && PACKAGES+=("$MICROCODE")
+[[ "$FIRMWARE" == bios ]] && PACKAGES+=(grub)
+run pacstrap -K "$TARGET" "${PACKAGES[@]}"
+run_append "$TARGET/etc/fstab" genfstab -U "$TARGET"
+
+step "Configuring the system"
+in_chroot ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
+in_chroot hwclock --systohc
+run sed -i 's/^#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' "$TARGET/etc/locale.gen"
+in_chroot locale-gen
+write_file "$TARGET/etc/locale.conf" 0644 "LANG=en_US.UTF-8"
+write_file "$TARGET/etc/vconsole.conf" 0644 "KEYMAP=$KEYMAP"
+write_file "$TARGET/etc/hostname" 0644 "$HOST_NAME"
+write_file "$TARGET/etc/hosts" 0644 "127.0.0.1 localhost
+::1       localhost
+127.0.1.1 $HOST_NAME"
+
+step "Creating user $USERNAME"
+in_chroot useradd -m -G wheel -s /bin/bash "$USERNAME"
+if [[ -n "$PASSWORD_HASH" ]]; then
+    run_secret "$USERNAME:password-hash" "$USERNAME:$PASSWORD_HASH" arch-chroot "$TARGET" chpasswd -e
+else
+    run_secret "$USERNAME:password" "$USERNAME:$PASSWORD" arch-chroot "$TARGET" chpasswd
+fi
+in_chroot passwd -l root
+write_file "$TARGET/etc/sudoers.d/10-yarch-wheel" 0440 "%wheel ALL=(ALL:ALL) ALL"
+in_chroot visudo -cf /etc/sudoers.d/10-yarch-wheel
+in_chroot systemctl enable NetworkManager.service
+
+step "Initramfs"
+HOOKS="base systemd autodetect microcode modconf kms keyboard sd-vconsole block"
+[[ "$ENCRYPT" == yes ]] && HOOKS+=" sd-encrypt"
+HOOKS+=" filesystems fsck"
+write_file "$TARGET/etc/mkinitcpio.conf.d/yarch.conf" 0644 "# Written by yarch-install.
+HOOKS=($HOOKS)"
+in_chroot mkinitcpio -P
+
+step "Bootloader"
+if [[ "$ENCRYPT" == yes ]]; then
+    capture LUKS_UUID "<UUID-of-$P_ROOT>" blkid -s UUID -o value "$P_ROOT"
+    CMDLINE="rd.luks.name=$LUKS_UUID=$CRYPT_NAME root=/dev/mapper/$CRYPT_NAME rw"
+elif [[ "$FIRMWARE" == uefi ]]; then
+    capture ROOT_UUID "<UUID-of-$P_ROOT>" blkid -s UUID -o value "$P_ROOT"
+    CMDLINE="root=UUID=$ROOT_UUID rw"
+fi
+# (BIOS without encryption: grub-mkconfig finds the root filesystem by itself.)
+if [[ "$FIRMWARE" == uefi ]]; then
+    in_chroot bootctl install
+    write_file "$TARGET/boot/loader/loader.conf" 0644 "default yarch.conf
+timeout 3
+editor no"
+    # Microcode is in the initramfs (microcode hook), so one initrd line is enough.
+    write_file "$TARGET/boot/loader/entries/yarch.conf" 0644 "title   Yarch
+linux   /vmlinuz-linux
+initrd  /initramfs-linux.img
+options $CMDLINE"
+else
+    in_chroot grub-install --target=i386-pc "$DISK"
+    if [[ "$ENCRYPT" == yes ]]; then
+        # /boot is a separate unencrypted partition, so GRUB itself never needs to unlock LUKS.
+        run sed -i "s|^GRUB_CMDLINE_LINUX=.*|GRUB_CMDLINE_LINUX=\"rd.luks.name=$LUKS_UUID=$CRYPT_NAME\"|" \
+            "$TARGET/etc/default/grub"
+    fi
+    in_chroot grub-mkconfig -o /boot/grub/grub.cfg
+fi
+
+# ----------------------------------------------------------------------------- yarch
+
+step "Installing Yarch for $USERNAME"
+HOME_DIR=/home/$USERNAME
+YARCH_DIR=$HOME_DIR/.local/share/yarch
+as_user mkdir -p "$HOME_DIR/.local/share"
+if [[ "$SOURCE" == local ]]; then
+    run cp -a "$LOCAL_SOURCE" "$TARGET$YARCH_DIR"
+    in_chroot chown -R "$USERNAME:$USERNAME" "$YARCH_DIR"
+else
+    as_user git clone "$YARCH_REPO" "$YARCH_DIR"
+    as_user git -C "$YARCH_DIR" checkout "$YARCH_REF"
+fi
+
+# install/all.sh calls sudo for pacman and systemctl; nobody is there to type a password,
+# so grant passwordless sudo for this step only. The EXIT trap removes it on any failure.
+TEMP_SUDOERS=$TARGET/etc/sudoers.d/99-yarch-install-temporary
+write_file "$TEMP_SUDOERS" 0440 "$USERNAME ALL=(ALL:ALL) NOPASSWD: ALL"
+USER_ENV=(env -C "$HOME_DIR" HOME="$HOME_DIR" USER="$USERNAME" YARCH_PATH="$YARCH_DIR" YARCH_IN_CHROOT=1)
+[[ -n "$DOTFILES" ]] && USER_ENV+=(YARCH_DOTFILES="$DOTFILES")
+YARCH_OK=yes
+as_user "${USER_ENV[@]}" bash "$YARCH_DIR/install/all.sh" || YARCH_OK=no
+run rm -f "$TEMP_SUDOERS"
+TEMP_SUDOERS=""
+
+# ----------------------------------------------------------------------------- finish
+
+step "Finishing"
+((DRY_RUN)) || cp "$LOG" "$TARGET/var/log/yarch-install.log" 2>/dev/null || true
+run sync
+run umount -R "$TARGET"
+[[ "$ENCRYPT" == yes ]] && run cryptsetup close "$CRYPT_NAME"
+
+say ""
+if [[ "$YARCH_OK" == yes ]]; then
+    say "Done. Remove the install medium and run: reboot"
+else
+    say "The base system is installed, but the Yarch installer failed."
+    say "After reboot, log in as $USERNAME and rerun: ~/.local/share/yarch/install/all.sh"
+    say "Its log is ~/.local/state/yarch/install.log. Then: reboot"
+fi

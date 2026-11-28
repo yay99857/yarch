@@ -1,0 +1,15 @@
+{
+  "positionX": "right",
+  "positionY": "top",
+  "control-center-margin-top": 8,
+  "control-center-margin-right": 10,
+  "control-center-width": 380,
+  "notification-window-width": 360,
+  "timeout": 6,
+  "timeout-critical": 0,
+  "widgets": ["title", "dnd", "notifications"],
+  "widget-config": {
+    "title": { "text": "Notifications", "clear-all-button": true, "button-text": "clear" },
+    "dnd": { "text": "Do not disturb" }
+  }
+}

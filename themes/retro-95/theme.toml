@@ -1,0 +1,30 @@
+description = "Classic grey, navy and a teal desktop"
+base = "retro"          # shape (windows, bar, notifications) inherited from retro
+scheme = "light"
+
+[colors]
+bg          = "#c0c0c0"
+bg_alt      = "#a8a8a8"
+view        = "#ffffff"
+border      = "#000000"
+text        = "#000000"
+text_dim    = "#404040"
+text_faint  = "#808080"
+text_bright = "#000000"
+accent      = "#000080"
+on_accent   = "#ffffff"
+warn        = "#a86a00"
+error       = "#b00000"
+ok          = "#007000"
+track       = "#9a9a9a"
+desktop     = "#008080"
+
+[terminal]
+background = "#000000"
+foreground = "#c8c8c8"
+cursor = "#ffffff"
+selection_background = "#c8c8c8"
+selection_foreground = "#000000"
+opacity = 1.0
+palette = ["#000000", "#c23621", "#25bc24", "#adad27", "#5c78e8", "#d338d3", "#33bbc8", "#cbcccd",
+           "#818383", "#fc391f", "#31e722", "#eaec23", "#8ea2ff", "#f935f8", "#14f0f0", "#e9ebeb"]

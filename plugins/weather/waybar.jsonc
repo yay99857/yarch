@@ -1,0 +1,9 @@
+{
+  "custom/weather": {
+    "exec": "@plugin@/bin/weather",
+    "interval": 1800,
+    "align": 0,
+    "justify": "left",
+    "tooltip": false
+  }
+}

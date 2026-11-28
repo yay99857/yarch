@@ -1,0 +1,415 @@
+#!/usr/bin/env python3
+"""Coding agent usage in the topbar: Claude Code and Antigravity (agy).
+
+  agent-usage            summary of every provider in the terminal
+  agent-usage --waybar   JSON of the active provider for the custom/agent-usage module
+  agent-usage next|prev  switch the active provider and refresh the bar
+  agent-usage click      open the summary in a floating window
+
+Sources:
+  Claude       no network and no token. Two sources, the newer one wins:
+               - the `rate_limits` Claude Code hands to the status line on every reply
+                 (bin/claude-statusline caches it; the documented, fresh source);
+               - the `cachedUsageUtilization` cache in ~/.claude.json (internal, only updated
+                 when Claude Code checks usage; also carries the per-model limit).
+               Today's tokens come from the transcripts in ~/.claude/projects.
+  Antigravity  `agy -p /quota --output-format json`, the same summary as agy's Models &
+               Quota page. Runs in the background, at most every AGY_INTERVAL seconds,
+               and only if agy is already logged in (otherwise it would open the browser).
+"""
+import fcntl
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from datetime import datetime
+from html import escape
+from pathlib import Path
+
+HOME = Path.home()
+CLAUDE_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR") or HOME / ".claude")
+CLAUDE_JSON = (CLAUDE_DIR / ".claude.json" if os.environ.get("CLAUDE_CONFIG_DIR")
+               else HOME / ".claude.json")
+AGY_TOKEN = HOME / ".gemini" / "antigravity-cli" / "antigravity-oauth-token"
+CACHE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "yarch" / "agent-usage"
+STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "yarch" / "agent-usage"
+
+SIGNAL = 13                 # the same `signal` as in waybar.jsonc
+AGY_INTERVAL = 180          # seconds between agy reads
+AGY_COOLDOWN = 600          # wait after a failed read
+AGY_TIMEOUT = 90            # agy takes ~5 s warm and up to 1 min cold
+STALE_AFTER = 2 * 3600
+WARN, CRIT = 75, 90
+
+# tooltip colours: the active yarch theme's, with built-in fallbacks
+try:
+    _c = json.loads((STATE.parent / "theme.json").read_text())["colors"]
+except (OSError, ValueError, KeyError):
+    _c = {}
+BRIGHT, DIM, TRACK = _c.get("text_bright", "#f2f0fa"), _c.get("text_dim", "#8b8aa0"), _c.get("track", "#2a2838")
+COLORS = {"normal": _c.get("text", "#b9b7cf"), "warning": _c.get("warn", "#f2c879"),
+          "critical": _c.get("error", "#eb6f6f")}
+BAR_CELLS = 14
+
+
+def level(percent):
+    return "critical" if percent >= CRIT else "warning" if percent >= WARN else "normal"
+
+
+def parse_time(value):
+    if isinstance(value, (int, float)):
+        return float(value)             # epoch in seconds (status line)
+    try:
+        return datetime.fromisoformat(value).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def left(ts, now):
+    """Time until reset: '52m', '2h 52m', '4d 15h'."""
+    if ts is None:
+        return ""
+    s = max(0, int(ts - now))
+    if s < 3600:
+        return f"{s // 60}m"
+    if s < 86400:
+        return f"{s // 3600}h {s % 3600 // 60:02d}m"
+    return f"{s // 86400}d {s % 86400 // 3600}h"
+
+
+def ago(seconds):
+    seconds = int(seconds)
+    if seconds < 90:
+        return "just now"
+    if seconds < 5400:
+        return f"{seconds // 60} min ago"
+    if seconds < 48 * 3600:
+        return f"{seconds // 3600} h ago"
+    return f"{seconds // 86400} days ago"
+
+
+def human(n):
+    for limit, suffix in ((1e9, "B"), (1e6, "M"), (1e3, "k")):
+        if n >= limit:
+            return f"{n / limit:.1f}{suffix}"
+    return str(int(n))
+
+
+def read_json(path):
+    try:
+        return json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def write_json(path, data):
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data))
+        tmp.replace(path)
+    except OSError:
+        pass
+
+
+# A provider returns:
+#   {"name", "icon", "sections": [(title|None, [(label, percent used, resets_at|None)])],
+#    "age": seconds|None, "notes": [str], "hint": str|None}
+# The first two rows of the first section are what shows in the bar.
+
+# ── Claude ────────────────────────────────────────────────────────────────────
+
+def claude(now):
+    rows, age = [], None
+    cached = (read_json(CLAUDE_JSON) or {}).get("cachedUsageUtilization") or {}
+    util = dict(cached.get("utilization") or {})
+    read_at = cached["fetchedAtMs"] / 1000 if isinstance(cached.get("fetchedAtMs"), (int, float)) else 0
+    line = read_json(CACHE / "claude-statusline.json") or {}
+    if (line.get("at") or 0) > read_at:
+        # the status line is newer: it rules the 5h and weekly windows. A missing window
+        # means it has already reset, so the old cached value no longer counts.
+        read_at = line["at"]
+        for key in ("five_hour", "seven_day"):
+            w = (line.get("rate_limits") or {}).get(key)
+            util[key] = ({"utilization": w.get("used_percentage"), "resets_at": w.get("resets_at")}
+                         if isinstance(w, dict) else {"utilization": 0})
+
+    def add(label, percent, resets_at):
+        if not isinstance(percent, (int, float)):
+            return
+        reset = parse_time(resets_at)
+        if reset is not None and reset <= now:
+            percent, reset = 0, None      # the window reset after the last read
+        rows.append((label, round(percent), reset))
+
+    for key, label in (("five_hour", "session"), ("seven_day", "week")):
+        w = util.get(key) or {}
+        add(label, w.get("utilization"), w.get("resets_at"))
+    for item in util.get("limits") or []:
+        model = ((item.get("scope") or {}).get("model") or {}).get("display_name")
+        if item.get("kind") == "weekly_scoped" and model:
+            add(model, item.get("percent"), item.get("resets_at"))
+    if read_at:
+        age = now - read_at
+
+    notes = []
+    today = claude_today(now)
+    if today["msgs"]:
+        notes.append(f"today: {human(today['out'])} output tokens · {today['msgs']} replies")
+    return {"name": "Claude", "icon": "\U000f06a9", "sections": [(None, rows)] if rows else [],
+            "age": age, "notes": notes,
+            "hint": None if rows else "open Claude Code so it records usage"}
+
+
+def scan_transcript(path, start, end):
+    """Sum the usage of today's replies in a transcript, once per message."""
+    usage = {}
+    with open(path, "rb") as f:
+        for line in f:
+            if b'"usage"' not in line:
+                continue
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            if entry.get("type") != "assistant":
+                continue
+            ts = parse_time(entry.get("timestamp"))
+            if ts is None or not start <= ts < end:
+                continue
+            msg = entry.get("message") or {}
+            if isinstance(msg.get("usage"), dict):
+                usage[msg.get("id") or len(usage)] = msg["usage"]   # the message's last line wins
+    return {"out": sum(u.get("output_tokens") or 0 for u in usage.values()), "msgs": len(usage)}
+
+
+def claude_today(now):
+    start = datetime.fromtimestamp(now).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    end = start + 86400 + 3600   # slack for a day with a DST change
+    cache = read_json(CACHE / "claude-today.json") or {}
+    if cache.get("day") != start:
+        cache = {}
+    files, total = {}, {"out": 0, "msgs": 0}
+    for path in (CLAUDE_DIR / "projects").glob("**/*.jsonl"):
+        try:
+            st = path.stat()
+        except OSError:
+            continue
+        if st.st_mtime < start:
+            continue
+        key, stamp = str(path), [st.st_mtime, st.st_size]
+        hit = (cache.get("files") or {}).get(key)
+        if hit and hit["stamp"] == stamp:
+            sums = hit["sums"]
+        else:
+            try:
+                sums = scan_transcript(path, start, end)
+            except OSError:
+                continue
+        files[key] = {"stamp": stamp, "sums": sums}
+        for k in total:
+            total[k] += sums[k]
+    write_json(CACHE / "claude-today.json", {"day": start, "files": files})
+    return total
+
+
+# ── Antigravity (agy) ─────────────────────────────────────────────────────────
+
+AGY_CACHE = CACHE / "agy.json"
+WINDOWS = {"5h": "session", "weekly": "week", "daily": "day", "monthly": "month"}
+ORDER = ["5h", "daily", "weekly", "monthly"]
+
+
+def agy_logged_in():
+    """agy without a login opens the browser for OAuth; only run it with a saved session."""
+    if AGY_TOKEN.is_file():
+        return True
+    if shutil.which("secret-tool"):
+        try:
+            r = subprocess.run(["secret-tool", "lookup", "service", "gemini", "username", "antigravity"],
+                               capture_output=True, timeout=5)
+            return r.returncode == 0 and bool(r.stdout.strip())
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return False
+
+
+def agy_available():
+    return bool(shutil.which("agy")) and agy_logged_in()
+
+
+def agy_fetch():
+    """Run agy and write the cache. Called in the background by `refresh-agy`."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    with open(CACHE / "agy.lock", "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return                       # a read is already in progress
+        now = time.time()
+        old = read_json(AGY_CACHE) or {}
+        result = {"at": now, "groups": old.get("groups"), "ok_at": old.get("ok_at")}
+        try:
+            r = subprocess.run(
+                ["agy", "-p", "/quota", "--output-format", "json", "--log-file", os.devnull],
+                stdin=subprocess.DEVNULL, capture_output=True, timeout=AGY_TIMEOUT, cwd=CACHE,
+                env={**os.environ, "AGY_CLI_DISABLE_AUTO_UPDATE": "true"})
+            data = json.loads(r.stdout)
+            if r.returncode != 0 or data.get("status") != "SUCCESS":
+                raise ValueError(f"agy exited with {r.returncode}, status {data.get('status')}")
+            groups = data["command"]["data"]["groups"]
+            if not isinstance(groups, list) or not groups:
+                raise ValueError("response has no quota groups")
+            result.update(groups=groups, ok_at=time.time(), error=None)
+        except subprocess.TimeoutExpired:
+            result["error"] = f"agy did not answer within {AGY_TIMEOUT}s"
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            result["error"] = str(e)[:120]
+        result["at"] = time.time()
+        write_json(AGY_CACHE, result)
+    subprocess.run(["pkill", f"-RTMIN+{SIGNAL}", "-x", "waybar"], stderr=subprocess.DEVNULL)
+
+
+def agy(now):
+    out = {"name": "Antigravity", "icon": "\U000f02ad", "sections": [], "age": None, "notes": [], "hint": None}
+    if not shutil.which("agy"):
+        out["hint"] = "agy is not installed"
+        return out
+    if not agy_logged_in():
+        out["hint"] = "run `agy` in a terminal and log in"
+        return out
+    cache = read_json(AGY_CACHE) or {}
+    wait = AGY_COOLDOWN if cache.get("error") else AGY_INTERVAL
+    if now - (cache.get("at") or 0) >= wait:
+        subprocess.Popen([sys.executable, os.path.realpath(__file__), "refresh-agy"],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    for group in cache.get("groups") or []:
+        rows = []
+        buckets = [b for b in group.get("buckets") or []
+                   if not b.get("disabled") and isinstance(b.get("remaining_fraction"), (int, float))]
+        buckets.sort(key=lambda b: ORDER.index(b.get("window")) if b.get("window") in ORDER else 9)
+        for b in buckets:
+            reset = parse_time(b.get("reset_time"))
+            used = round((1 - b["remaining_fraction"]) * 100)
+            if reset is not None and reset <= now:
+                used, reset = 0, None
+            rows.append((WINDOWS.get(b.get("window"), b.get("window") or "?"), used, reset))
+        if rows:
+            out["sections"].append((group.get("name") or "?", rows))
+    if cache.get("ok_at"):
+        out["age"] = now - cache["ok_at"]
+    if cache.get("error"):
+        out["notes"].append(f"last read failed: {cache['error']}")
+    if not out["sections"] and not cache.get("error"):
+        out["hint"] = "reading the agy quota…"
+    return out
+
+
+PROVIDERS = {"claude": claude, "agy": agy}
+
+
+def enabled():
+    return ["claude"] + (["agy"] if agy_available() else [])
+
+
+def active():
+    names = enabled()
+    try:
+        name = (STATE / "active").read_text().strip()
+    except OSError:
+        name = ""
+    return name if name in names else names[0]
+
+
+# ── output ────────────────────────────────────────────────────────────────────
+
+def header_note(p):
+    return f"read {ago(p['age'])}" if p["age"] is not None else ""
+
+
+def plain(p, now):
+    lines = [p["name"] + (f"  ({header_note(p)})" if header_note(p) else "")]
+    for title, rows in p["sections"]:
+        if title:
+            lines.append(f"  {title}")
+        for label, percent, reset in rows:
+            fill = round(percent / 100 * BAR_CELLS)
+            bar = "━" * fill + "╌" * (BAR_CELLS - fill)
+            lines.append(f"  {bar}  {percent:>3}%  {label}" + (f" · {left(reset, now)}" if reset else ""))
+    lines += [f"  {note}" for note in p["notes"] + ([p["hint"]] if p["hint"] else [])]
+    return "\n".join(lines)
+
+
+def markup(p, now):
+    dim = f"foreground='{DIM}'"
+    lines = [f"<span foreground='{BRIGHT}'><b>{escape(p['name'])}</b></span>"
+             + (f"  <span {dim}>{escape(header_note(p))}</span>" if header_note(p) else "")]
+    for title, rows in p["sections"]:
+        if title:
+            lines.append(f"<span {dim} size='small'>{escape(title.upper())}</span>")
+        for label, percent, reset in rows:
+            fill = max(1 if percent else 0, round(percent / 100 * BAR_CELLS))
+            color = COLORS[level(percent)]
+            legend = label + (f" · {left(reset, now)}" if reset else "")
+            lines.append(
+                f"<span size='small'><span foreground='{color}'>{'━' * fill}</span>"
+                f"<span foreground='{TRACK}'>{'━' * (BAR_CELLS - fill)}</span></span>"
+                f"  <b>{percent:>3}%</b>  <span {dim}>{escape(legend)}</span>")
+    lines += [f"<span {dim} size='small'>{escape(note)}</span>" for note in p["notes"]]
+    if p["hint"]:
+        lines.append(f"<span {dim}>{escape(p['hint'])}</span>")
+    return "\n".join(lines)
+
+
+def waybar(now):
+    p = PROVIDERS[active()](now)
+    rows = p["sections"][0][1][:2] if p["sections"] else []
+    if rows:
+        peak = max(r[1] for r in rows)
+        css = level(peak)
+        text = f"{p['icon']} {rows[0][1]}%"
+        if len(rows) > 1:
+            text += f"<span alpha='50%'> {rows[1][1]}%</span>"
+        if css == "normal" and p["age"] is not None and p["age"] > STALE_AFTER:
+            css = "stale"
+    else:
+        text, css = p["icon"], "empty"
+    others = [n for n in enabled() if n != active()]
+    tooltip = markup(p, now)
+    if others:
+        tooltip += f"\n<span foreground='{DIM}' size='small'>scroll: {', '.join(others)}</span>"
+    print(json.dumps({"text": text, "tooltip": tooltip, "class": css}, ensure_ascii=False))
+
+
+def cycle(step):
+    names = enabled()
+    name = names[(names.index(active()) + step) % len(names)]
+    STATE.mkdir(parents=True, exist_ok=True)
+    (STATE / "active").write_text(name + "\n")
+    subprocess.run(["pkill", f"-RTMIN+{SIGNAL}", "-x", "waybar"], stderr=subprocess.DEVNULL)
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    now = time.time()
+    if cmd == "--waybar":
+        waybar(now)
+    elif cmd in ("next", "prev"):
+        cycle(1 if cmd == "next" else -1)
+    elif cmd == "refresh-agy":
+        agy_fetch()
+    elif cmd == "click":
+        me = os.path.realpath(__file__)
+        os.execvp("ghostty", ["ghostty", "--class=dev.yarch.aiusage", "-e", "sh", "-c",
+                              f"'{me}'; printf '\\n  Enter to close '; read -r _"])
+    elif cmd in ("", "--all"):
+        print("\n\n".join(plain(fn(now), now) for fn in PROVIDERS.values()))
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

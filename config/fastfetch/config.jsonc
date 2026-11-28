@@ -1,0 +1,26 @@
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "file",
+    "source": "~/.config/fastfetch/logo.txt",
+    "color": { "1": "cyan" },
+    "padding": { "top": 1, "left": 1, "right": 4 }
+  },
+  "display": {
+    "separator": "  ",
+    "color": { "keys": "37" },
+    "key": { "width": 3 }
+  },
+  "modules": [
+    { "type": "custom", "format": "╭──────────────────────────────────────────╮" },
+    { "type": "os",       "key": "  ", "format": "{pretty-name} {arch}" },
+    { "type": "kernel",   "key": "  " },
+    { "type": "uptime",   "key": "  " },
+    { "type": "shell",    "key": "  " },
+    { "type": "wm",       "key": "  " },
+    { "type": "memory",   "key": "  " },
+    { "type": "cpu",      "key": "  ", "format": "{freq-max} - {cores-logical} cores" },
+    { "type": "gpu",      "key": "  ", "format": "{name}" },
+    { "type": "custom", "format": "╰─────────────────────── \u001b[90m✕ \u001b[31m✕ \u001b[32m✕ \u001b[33m✕ \u001b[34m✕ \u001b[35m✕ \u001b[36m✕ \u001b[37m✕\u001b[0m ──╯" }
+  ]
+}

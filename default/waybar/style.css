@@ -1,0 +1,54 @@
+/* Colours (@bg, @text, @accent...) come from the active yarch theme. */
+* {
+  font-family: "IBM Plex Mono", "Symbols Nerd Font Mono";
+  font-size: 13px;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+}
+
+window#waybar {
+  background: alpha(@bg, 0.86);
+  border-bottom: 1px solid alpha(@border, 0.9);
+  color: @text;
+}
+
+tooltip {
+  background: @bg;
+  border: 1px solid @border;
+  border-radius: 8px;
+}
+tooltip label { color: @text; }
+
+#workspaces { margin-left: 8px; }
+#workspaces button {
+  padding: 0 8px;
+  margin: 0;
+  color: @text_faint;
+  background: transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+#workspaces button.active {
+  color: @text_bright;
+  border-bottom: 2px solid @accent;
+}
+#workspaces button.urgent { color: @error; }
+#workspaces button:hover { background: alpha(@text, 0.06); color: @text; }
+
+#window { margin-left: 10px; color: @text; }
+
+#clock.date { color: @text_dim; padding-right: 10px; }
+#clock.time { color: @text_bright; }
+
+#tray, #custom-tray-toggle, #idle_inhibitor, #custom-notif, #bluetooth, #network, #pulseaudio {
+  padding: 0 9px;
+  color: @text_dim;
+}
+#pulseaudio { padding-right: 14px; }
+#idle_inhibitor.activated { color: @warn; }
+#custom-tray-toggle { color: @text_faint; }
+#custom-tray-toggle:hover { color: @text; }
+#pulseaudio.muted, #bluetooth.off { color: @text_faint; }
+#tray > .needs-attention { color: @accent; }

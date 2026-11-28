@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Weather via wttr.in (location from the network). Set WEATHER_CITY to pin a city.
+city="${WEATHER_CITY:-}"
+j=$(curl -fsS --max-time 8 "https://wttr.in/${city// /+}?format=j1" 2>/dev/null) || { echo ""; exit 0; }
+jq -r '
+  .current_condition[0] as $c | .weather[0] as $w |
+  "\($c.temp_C)° \($c.weatherDesc[0].value)  ·  max \($w.maxtempC)°, min \($w.mintempC)°"
+' <<<"$j"

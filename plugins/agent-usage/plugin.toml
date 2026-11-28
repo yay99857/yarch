@@ -1,0 +1,9 @@
+description = "Claude Code and Antigravity (agy) usage in the topbar"
+packages = ["python"]
+bin = ["agent-usage"]
+
+[[waybar]]
+bar = "main"
+slot = "right"
+module = "custom/agent-usage"
+before = "pulseaudio"

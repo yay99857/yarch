@@ -1,0 +1,39 @@
+# Yarch developer toolkit: small, language-agnostic tools. Official repos only.
+# Installed by default; set YARCH_SKIP_DEV=1 to leave it out.
+# Language toolchains are not here: mise installs them per project.
+
+# Building things (also needed to bootstrap the AUR helper) and GitHub from the shell.
+base-devel
+github-cli
+openssh
+
+# One editor ($EDITOR in config/fish) and the tools the seeded fish config aliases
+# and hooks into (ls -> eza, cat -> bat, zoxide, fzf).
+neovim
+ripgrep
+fd
+fzf
+bat
+eza
+zoxide
+
+# Git UI, process monitor, system summary.
+lazygit
+btop
+fastfetch
+
+# Containers. The installer does not enable docker.service or add you to the docker
+# group: run `sudo systemctl enable --now docker.socket` when you want it.
+docker
+docker-compose
+
+# Per-project toolchains and environment.
+mise
+direnv
+
+# Dotfiles (used by `yarch dotfiles <url>`).
+chezmoi
+
+# Basics a fresh Arch install may lack.
+man-db
+unzip

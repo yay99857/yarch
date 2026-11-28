@@ -1,0 +1,13 @@
+/* desktop clock: cream with a hard ink shadow, readable over any of the theme's wallpapers */
+#custom-day, #clock.big, #custom-weather {
+  color: @desk;
+  text-shadow: 2px 2px 0 @shadow;
+}
+#custom-day { font-weight: 700; }
+#clock.big {
+  font-family: "IBM Plex Mono";
+  font-weight: 700;
+  font-size: 128px;
+  text-shadow: 5px 5px 0 @shadow;
+}
+#custom-weather { font-family: "IBM Plex Mono"; font-weight: 600; font-size: 17px; }

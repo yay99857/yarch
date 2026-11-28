@@ -1,0 +1,39 @@
+description = "Cream and ink, orange accent"
+scheme = "light"
+wallpapers = "wallpapers"
+
+[colors]
+bg          = "#efe6d0"   # cream of bars, menus and windows
+bg_alt      = "#e0d3b4"
+view        = "#f7f0df"
+border      = "#2b2620"   # "ink": borders and hard shadows
+text        = "#2b2620"
+text_dim    = "#6b6152"
+text_faint  = "#a39880"
+text_bright = "#1a1612"
+accent      = "#d9573b"
+on_accent   = "#f7f0df"
+warn        = "#c98a1b"
+error       = "#c0392b"
+ok          = "#5d8a3a"
+track       = "#cfc3a6"
+desktop     = "#2f6f6a"   # optional: shadow, frame, frame_inactive, desk, desktop
+
+# The terminal stays dark (warm charcoal) with cream text: that is what terminal programs
+# with dark themes expect.
+[terminal]
+background = "#2b2723"
+foreground = "#efe6d0"
+cursor = "#d9573b"
+selection_background = "#efe6d0"
+selection_foreground = "#2b2723"
+opacity = 1.0
+palette = ["#2b2723", "#d9573b", "#8aa85a", "#e0ac4a", "#6f97b5", "#b58aa5", "#6fb0a5", "#e0d3b4",
+           "#6b6152", "#ec7a5f", "#a5c276", "#f0c36b", "#8fb3cf", "#cfa5c0", "#8fcabf", "#f7f0df"]
+
+[ghostty]
+background-blur = false
+
+[fuzzel.border]
+width = 2
+radius = 0

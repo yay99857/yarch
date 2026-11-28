@@ -1,0 +1,30 @@
+description = "Mint green and coral"
+base = "retro"          # shape (windows, bar, notifications) inherited from retro
+scheme = "light"
+
+[colors]
+bg          = "#c9e2cc"
+bg_alt      = "#b3d3b8"
+view        = "#e3f1e3"
+border      = "#16291f"
+text        = "#16291f"
+text_dim    = "#48614f"
+text_faint  = "#86a48d"
+text_bright = "#0b1a12"
+accent      = "#e0654a"
+on_accent   = "#f3faf2"
+warn        = "#b98a14"
+error       = "#c0392b"
+ok          = "#2f7d4a"
+track       = "#a9c9af"
+desktop     = "#5b4a6b"
+
+[terminal]
+background = "#1f2a25"
+foreground = "#d6ead8"
+cursor = "#e0654a"
+selection_background = "#d6ead8"
+selection_foreground = "#1f2a25"
+opacity = 1.0
+palette = ["#1f2a25", "#e0654a", "#7fc08a", "#e3c26a", "#6fa3c7", "#b790c9", "#6fc2b0", "#c9e2cc",
+           "#5a7262", "#f08a72", "#a3dbab", "#f0d68c", "#93bfdc", "#cfb0dd", "#93d8c9", "#eef8ee"]

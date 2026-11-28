@@ -1,0 +1,3 @@
+description = "Clipboard history (cliphist + fuzzel) on SUPER+V and SUPER+C"
+packages = ["cliphist", "wl-clipboard", "fuzzel"]
+bin = ["clip-menu"]

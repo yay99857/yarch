@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Claude Code status line that also feeds the agent-usage topbar module.
+
+On every reply Claude Code passes the subscription usage on stdin (`rate_limits`,
+documented at https://code.claude.com/docs/en/statusline). We write it to a cache that
+`agent-usage` reads, and print a short line: model, 5h session and week.
+
+In ~/.claude/settings.json:
+  "statusLine": { "type": "command", "command": "~/.local/share/yarch/plugins/agent-usage/bin/claude-statusline" }
+"""
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "yarch" / "agent-usage"
+
+try:
+    data = json.load(sys.stdin)
+except ValueError:
+    sys.exit(0)
+
+limits = data.get("rate_limits")
+if isinstance(limits, dict) and limits:
+    try:
+        CACHE.mkdir(parents=True, exist_ok=True)
+        tmp = CACHE / f"claude-statusline.{os.getpid()}.tmp"
+        tmp.write_text(json.dumps({"at": time.time(), "rate_limits": limits}))
+        tmp.replace(CACHE / "claude-statusline.json")
+    except OSError:
+        pass
+else:
+    limits = {}
+
+parts = [(data.get("model") or {}).get("display_name") or ""]
+for key, label in (("five_hour", "5h"), ("seven_day", "7d")):
+    used = (limits.get(key) or {}).get("used_percentage")
+    if isinstance(used, (int, float)):
+        color = 31 if used >= 90 else 33 if used >= 75 else 2
+        parts.append(f"\033[{color}m{label} {round(used)}%\033[0m")
+print(" · ".join(p for p in parts if p))

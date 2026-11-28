@@ -1,0 +1,76 @@
+# Yarch base: the desktop every user gets. Official repos (core/extra) only.
+# Every line needs a reason that applies to nearly every user (docs/ARCHITECTURE.md).
+# Qt/KDE pieces live in qt.packages (optional), developer tools in dev.packages,
+# AUR-only packages in aur.packages.
+
+# Compositor and session: Hyprland plus its lock screen, idle daemon, polkit agent
+# (started from default/hypr/yarch.lua) and colour picker (SUPER+period).
+hyprland
+hyprlock
+hypridle
+hyprpolkitagent
+hyprpicker
+# Portals: screen sharing/screenshots (hyprland) and file chooser for GTK/Flatpak apps (gtk).
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+
+# Login: greetd + tuigreet. A few MB, no Qt and no X server, configured with one TOML
+# file. sddm would pull qt6-base, qt6-declarative and xorg-server just to show a login.
+greetd
+greetd-tuigreet
+
+# Bar, wallpaper, launcher, notifications (all driven by `yarch apply` / `yarch session start`).
+waybar
+swaybg
+fuzzel
+swaync
+libnotify
+
+# Terminal, login shell and the prompt (config/fish and config/starship.toml are seeded).
+ghostty
+fish
+starship
+
+# Screenshots (grim+slurp, annotated in satty) and clipboard history (cliphist).
+grim
+slurp
+satty
+wl-clipboard
+cliphist
+
+# Audio: PipeWire with the Pulse shim (most apps still speak Pulse), WirePlumber
+# (wpctl volume keys), a mixer and media keys.
+pipewire
+pipewire-pulse
+wireplumber
+pavucontrol
+playerctl
+
+# Network (nm-applet in autostart, nmtui on SUPER+N) and Bluetooth (blueman on SUPER+M).
+networkmanager
+network-manager-applet
+bluez
+blueman
+
+# Theming: GTK theme, icons and the fonts named in default/ and themes/ CSS
+# (IBM Plex Mono, Inter, Symbols Nerd Font and Symbols Nerd Font Mono),
+# plus Noto as the Unicode and emoji fallback.
+adw-gtk-theme
+papirus-icon-theme
+ttf-ibm-plex
+inter-font
+ttf-nerd-fonts-symbols
+ttf-nerd-fonts-symbols-mono
+noto-fonts
+noto-fonts-emoji
+
+# Runtime of the yarch CLI and its built-in plugins: bin/yarch is Python, plugins use
+# jq and curl, wallpapers and theme previews use ImageMagick, `yarch update` uses git.
+python
+jq
+curl
+git
+imagemagick
+
+# One default browser.
+firefox

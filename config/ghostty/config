@@ -1,0 +1,3 @@
+# Your Ghostty config. Yarch defaults + the active theme are generated into the file below;
+# anything you set after this line wins.
+config-file = ?~/.local/state/yarch/ghostty/config

@@ -1,0 +1,14 @@
+/* Discreet pill: translucent background that takes the state colour as usage rises. */
+#custom-agent-usage {
+  margin: 6px 5px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: alpha(@text, 0.06);
+  color: @text_dim;
+  transition: background 160ms ease;
+}
+#custom-agent-usage:hover { background: alpha(@text, 0.13); }
+#custom-agent-usage.warning  { background: alpha(@warn, 0.15);  color: @warn; }
+#custom-agent-usage.critical { background: alpha(@error, 0.18); color: @error; }
+#custom-agent-usage.stale,
+#custom-agent-usage.empty    { background: transparent; color: @text_faint; }

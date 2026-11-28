@@ -1,0 +1,9 @@
+* { font-family: "IBM Plex Mono", "Symbols Nerd Font"; }
+.notification, .control-center {
+  background: @bg;
+  border: 2px solid @border;
+  border-radius: 0;
+  box-shadow: 4px 4px 0 @shadow;
+}
+.notification { margin: 6px 10px 10px 6px; }
+.close-button, .widget-title > button, .widget-dnd > switch { border-radius: 0; border: 2px solid @border; }

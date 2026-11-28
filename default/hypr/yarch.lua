@@ -1,0 +1,225 @@
+-- ─────────────────────────────────────────────
+--  Yarch: Hyprland defaults
+--  This file belongs to the project and updates with it. Do not edit it on a machine:
+--  ~/.config/hypr/hyprland.lua loads it and then runs your own Lua, which wins.
+--  Wiki: https://wiki.hypr.land/configuring/
+-- ─────────────────────────────────────────────
+
+-- Optional overrides, set in ~/.config/hypr/hyprland.lua BEFORE loading this file:
+--   yarch_user = { terminal = "ghostty", browser = "firefox", files = "dolphin" }
+local user     = yarch_user or {}
+local home     = os.getenv("HOME")
+local root     = os.getenv("YARCH_PATH") or (home .. "/.local/share/yarch")
+local terminal = user.terminal or "ghostty"
+local browser  = user.browser or "firefox"
+local files    = user.files                       -- no file manager by default
+local menu     = "fuzzel --config ~/.local/state/yarch/fuzzel/fuzzel.ini" -- base + theme colours
+-- wallpaper, bars and notifications start through yarch, which merges defaults, theme and plugins
+local yarch    = root .. "/bin/yarch "
+
+-- ── monitors ─────────────────────────────────
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
+
+-- ── environment ──────────────────────────────
+hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
+hl.env("XCURSOR_SIZE", "22")
+hl.env("HYPRCURSOR_THEME", "Bibata-Modern-Classic")
+hl.env("HYPRCURSOR_SIZE", "22")
+hl.env("QT_QPA_PLATFORM", "wayland;xcb")
+hl.env("QT_QPA_PLATFORMTHEME", "kde")
+hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
+hl.env("GDK_BACKEND", "wayland,x11,*")
+hl.env("GTK_IM_MODULE", "simple") -- without it dead keys (accents) do not work in GTK apps such as Ghostty
+hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
+hl.env("MOZ_ENABLE_WAYLAND", "1")
+
+-- ── autostart ────────────────────────────────
+hl.on("hyprland.start", function()
+    hl.exec_cmd("dbus-update-activation-environment --systemd --all")
+    hl.exec_cmd(yarch .. "session start")
+    hl.exec_cmd("systemctl --user start hyprpolkitagent")
+    hl.exec_cmd("hypridle")
+    hl.exec_cmd("nm-applet --indicator")
+    hl.exec_cmd("wl-paste --type text --watch cliphist store")
+    hl.exec_cmd("wl-paste --type image --watch cliphist store")
+    hl.exec_cmd("hyprctl setcursor Bibata-Modern-Classic 22")
+    hl.exec_cmd(root .. "/default/hypr/gtk-settings.sh")
+end)
+
+-- ── visual ───────────────────────────────────
+hl.config({
+    general = {
+        gaps_in  = 6,
+        gaps_out = 14,
+        border_size = 1,
+        col = {
+            active_border   = "rgba(eba0b3ee)",
+            inactive_border = "rgba(2a2838aa)",
+        },
+        resize_on_border = true,
+        layout = "dwindle",
+    },
+
+    decoration = {
+        rounding       = 0,
+        active_opacity   = 1.0,
+        inactive_opacity = 0.96,
+        shadow = {
+            enabled      = true,
+            range        = 24,
+            render_power = 3,
+            color        = "rgba(05040acc)",
+        },
+        blur = {
+            enabled  = true,
+            size     = 6,
+            passes   = 3,
+            vibrancy = 0.17,
+            noise    = 0.02,
+        },
+    },
+
+    animations = { enabled = true },
+    dwindle    = { preserve_split = true },
+
+    misc = {
+        disable_hyprland_logo    = true,
+        disable_splash_rendering = true,
+        force_default_wallpaper  = 0,
+        background_color         = "rgb(12111b)",
+        focus_on_activate        = true,
+    },
+
+    ecosystem = {
+        no_update_news  = true,
+        no_donation_nag = true,
+    },
+
+    input = {
+        kb_layout    = "us",
+        kb_variant   = "intl",
+        follow_mouse = 1,
+        sensitivity  = 0,
+        accel_profile = "flat",
+        repeat_rate  = 40,
+        repeat_delay = 280,
+    },
+})
+
+-- smooth, fast animations
+hl.curve("smooth", { type = "bezier", points = { {0.25, 1}, {0.5, 1} } })
+hl.curve("quick",  { type = "bezier", points = { {0.15, 0}, {0.1, 1} } })
+hl.curve("easy",   { type = "spring", mass = 1, stiffness = 238.1191, damping = 24.21279333 })
+
+hl.animation({ leaf = "global",     enabled = true, speed = 10, bezier = "default" })
+hl.animation({ leaf = "windowsIn",  enabled = true, speed = 4,  spring = "easy",   style = "popin 92%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 2,  bezier = "quick",  style = "popin 92%" })
+hl.animation({ leaf = "windows",    enabled = true, speed = 4,  spring = "easy" })
+hl.animation({ leaf = "border",     enabled = true, speed = 6,  bezier = "smooth" })
+hl.animation({ leaf = "fade",       enabled = true, speed = 3,  bezier = "quick" })
+hl.animation({ leaf = "layers",     enabled = true, speed = 3,  bezier = "quick",  style = "fade" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 3,  bezier = "smooth", style = "slidefade 12%" })
+
+-- ── rules ────────────────────────────────────
+hl.window_rule({ name = "suppress-maximize", match = { class = ".*" }, suppress_event = "maximize" })
+hl.window_rule({
+    name  = "fix-xwayland-drags",
+    match = { class = "^$", title = "^$", xwayland = true, float = true, fullscreen = false, pin = false },
+    no_focus = true,
+})
+hl.window_rule({
+    name  = "float-utils",
+    match = { class = "^(org.pulseaudio.pavucontrol|blueman-manager|nm-connection-editor|com.gabm.satty|xdg-desktop-portal-gtk|org.kde.polkit-kde-authentication-agent-1|hyprland-run)$" },
+    float = true,
+    center = true,
+})
+
+hl.window_rule({ name = "float-wifi", match = { class = "^dev\\.yarch\\.wifi$" }, float = true, center = true, size = { 640, 460 } })
+
+hl.layer_rule({ name = "blur-bar",    match = { namespace = "^waybar$" },        blur = true, ignore_alpha = 0.3 })
+hl.layer_rule({ name = "blur-notify", match = { namespace = "^swaync-.*$" },     blur = true, ignore_alpha = 0.3 })
+hl.layer_rule({ name = "blur-menu",   match = { namespace = "^launcher$" },      blur = true, ignore_alpha = 0.3 })
+
+-- ── binds ────────────────────────────────────
+local mod = "SUPER"
+local function bind(keys, dsp, opts) hl.bind(mod .. " + " .. keys, dsp, opts) end
+local exec = hl.dsp.exec_cmd
+
+bind("Return",         exec(terminal))
+bind("Space",          exec(menu))
+bind("D",              exec(menu))
+if files then bind("E", exec(files)) end
+bind("B",              exec(browser))
+bind("Q",              hl.dsp.window.close())
+bind("F",              hl.dsp.window.fullscreen({ mode = "fullscreen" }))
+bind("SHIFT + M",      hl.dsp.window.fullscreen({ mode = "maximized" }))
+bind("N",              exec(terminal .. " --class=dev.yarch.wifi -e nmtui-connect")) -- wifi
+bind("M",              exec("blueman-manager"))                                    -- bluetooth
+bind("SHIFT + V",      hl.dsp.window.float({ action = "toggle" })) -- SUPER+V is clipboard history (yarch plugin)
+bind("P",              hl.dsp.window.pseudo())
+bind("J",              hl.dsp.layout("togglesplit"))
+bind("SHIFT + N",      exec("swaync-client -t -sw"))
+bind("T",              exec(yarch .. "theme menu"))
+bind("SHIFT + T",      exec(yarch .. "theme next"))
+bind("W",              exec(yarch .. "wallpaper next"))
+bind("SHIFT + W",      exec(yarch .. "wallpaper menu"))
+bind("period",         exec("hyprpicker -a"))
+bind("Escape",         exec("loginctl lock-session"))
+bind("SHIFT + E",      hl.dsp.exit())
+bind("SHIFT + R",      function()
+    hl.dispatch(hl.dsp.reload_config())
+    hl.dispatch(exec(yarch .. "bar restart"))
+end)
+
+-- screenshots
+local shot = "grim -g \"$(slurp -d)\" - | satty -f - --copy-command wl-copy --early-exit"
+hl.bind("Print",         exec(shot))
+hl.bind("SHIFT + Print", exec("grim - | wl-copy"))
+bind("SHIFT + S",        exec(shot))
+
+-- focus / move / resize
+local dirs = { left = "left", right = "right", up = "up", down = "down", H = "left", L = "right", K = "up" }
+for key, d in pairs(dirs) do
+    bind(key, hl.dsp.focus({ direction = d }))
+end
+for _, d in ipairs({ "left", "right", "up", "down" }) do
+    bind("SHIFT + " .. d, hl.dsp.window.move({ direction = d }))
+end
+local rs = { left = { -40, 0 }, right = { 40, 0 }, up = { 0, -40 }, down = { 0, 40 } }
+for key, v in pairs(rs) do
+    bind("CTRL + " .. key, hl.dsp.window.resize({ x = v[1], y = v[2], relative = true }), { repeating = true })
+end
+
+-- workspaces
+for i = 1, 9 do
+    bind(tostring(i),              hl.dsp.focus({ workspace = i }))
+    bind("SHIFT + " .. tostring(i), hl.dsp.window.move({ workspace = i }))
+end
+bind("grave",          hl.dsp.workspace.toggle_special("scratch"))
+bind("SHIFT + grave",  hl.dsp.window.move({ workspace = "special:scratch" }))
+bind("mouse_down",     hl.dsp.focus({ workspace = "e+1" }))
+bind("mouse_up",       hl.dsp.focus({ workspace = "e-1" }))
+
+-- mouse
+bind("mouse:272", hl.dsp.window.drag(),   { mouse = true })
+bind("mouse:273", hl.dsp.window.resize(), { mouse = true })
+
+-- media / volume
+local media = { locked = true, repeating = true }
+hl.bind("XF86AudioRaiseVolume", exec("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), media)
+hl.bind("XF86AudioLowerVolume", exec("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      media)
+hl.bind("XF86AudioMute",        exec("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true })
+hl.bind("XF86AudioPlay",        exec("playerctl play-pause"), { locked = true })
+hl.bind("XF86AudioNext",        exec("playerctl next"),       { locked = true })
+hl.bind("XF86AudioPrev",        exec("playerctl previous"),   { locked = true })
+
+-- ── theme and plugins (yarch) ────────────────
+-- Generated by `yarch apply`: the active theme's hypr.lua and that of each enabled plugin.
+for _, name in ipairs({ "theme.lua", "plugins.lua" }) do
+    local path = home .. "/.local/state/yarch/hypr/" .. name
+    local f = io.open(path)
+    if f then
+        f:close()
+        dofile(path)
+    end
+end

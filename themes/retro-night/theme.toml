@@ -1,0 +1,34 @@
+description = "Retro inverted: charcoal with cream lines"
+base = "retro"          # shape (windows, bar, notifications) inherited from retro
+scheme = "dark"
+
+[colors]
+bg             = "#2b2723"
+bg_alt         = "#3b352e"
+view           = "#221f1b"
+border         = "#efe6d0"
+text           = "#efe6d0"
+text_dim       = "#b5ab95"
+text_faint     = "#7a7262"
+text_bright    = "#f7f0df"
+accent         = "#e0654a"
+on_accent      = "#221f1b"
+warn           = "#e0ac4a"
+error          = "#ec7a5f"
+ok             = "#a5c276"
+track          = "#4a433a"
+shadow         = "#0f0d0b"
+frame          = "#efe6d0"
+frame_inactive = "#7a7262"
+desk           = "#f7f0df"
+desktop        = "#1c1a17"
+
+[terminal]
+background = "#221f1b"
+foreground = "#efe6d0"
+cursor = "#e0654a"
+selection_background = "#efe6d0"
+selection_foreground = "#221f1b"
+opacity = 1.0
+palette = ["#221f1b", "#d9573b", "#8aa85a", "#e0ac4a", "#6f97b5", "#b58aa5", "#6fb0a5", "#e0d3b4",
+           "#6b6152", "#ec7a5f", "#a5c276", "#f0c36b", "#8fb3cf", "#cfa5c0", "#8fcabf", "#f7f0df"]

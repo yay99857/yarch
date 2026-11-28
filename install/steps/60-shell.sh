@@ -1,0 +1,21 @@
+# Login shell: make fish the user's login shell unless it already is.
+
+user=$(id -un)
+current=$(getent passwd "$user" | cut -d: -f7)
+if [[ ${current##*/} == fish ]]; then
+    say "login shell is already fish ($current)"
+    exit 0
+fi
+
+fish=$(command -v fish || true)
+if [[ -z $fish ]]; then
+    is_dry_run || die "fish is not installed (the packages step should have installed it)"
+    fish=/usr/bin/fish
+fi
+if [[ -r /etc/shells ]] && ! grep -qx "$fish" /etc/shells && ! is_dry_run; then
+    die "$fish is not listed in /etc/shells"
+fi
+
+say "changing login shell of $user from $current to $fish"
+# Through sudo: as root chsh asks for no password, so this also works unattended (ISO install).
+as_root chsh -s "$fish" "$user"

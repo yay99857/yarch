@@ -1,0 +1,54 @@
+# minimal prompt: path  branch ≡ +n  /  ❯
+add_newline = true
+format = """$directory$git_branch$git_status$python$nodejs$rust$golang$cmd_duration
+$character"""
+
+[directory]
+style = "#e0def4"
+truncation_length = 3
+truncate_to_repo = false
+home_symbol = "~"
+format = "[$path]($style)[$read_only]($read_only_style) "
+
+[git_branch]
+symbol = ""
+style = "#8b8aa0"
+format = "[$branch]($style) "
+
+[git_status]
+style = "#8fd694"
+format = "([$all_status$ahead_behind]($style) )"
+conflicted = "[!$count](#eb6f6f)"
+ahead = "↑$count "
+behind = "↓$count "
+diverged = "↕ "
+up_to_date = "[≡](#8b8aa0)"
+untracked = "?$count "
+stashed = ""
+modified = "+$count "
+staged = "●$count "
+renamed = ""
+deleted = "-$count "
+
+[python]
+format = "[py $version( \\($virtualenv\\))]($style) "
+style = "#6e6c85"
+[nodejs]
+format = "[node $version]($style) "
+style = "#6e6c85"
+detect_files = ["package.json"]
+[rust]
+format = "[rs $version]($style) "
+style = "#6e6c85"
+[golang]
+format = "[go $version]($style) "
+style = "#6e6c85"
+
+[cmd_duration]
+min_time = 3000
+style = "#f2c879"
+format = "[$duration]($style)"
+
+[character]
+success_symbol = "[❯](#eba0b3)"
+error_symbol = "[❯](#eb6f6f)"

@@ -1,0 +1,30 @@
+description = "Pastel pink and lilac"
+base = "retro"          # shape (windows, bar, notifications) inherited from retro
+scheme = "light"
+
+[colors]
+bg          = "#f3d6dc"
+bg_alt      = "#e7bfc9"
+view        = "#fbeef0"
+border      = "#3b2a3f"
+text        = "#3b2a3f"
+text_dim    = "#70596f"
+text_faint  = "#b095a8"
+text_bright = "#2a1c2e"
+accent      = "#7a5cc0"
+on_accent   = "#fbeef0"
+warn        = "#b9801f"
+error       = "#c23a54"
+ok          = "#4f8f6a"
+track       = "#dcb5c0"
+desktop     = "#8c7bc0"
+
+[terminal]
+background = "#2e2433"
+foreground = "#f3d6dc"
+cursor = "#f08fb0"
+selection_background = "#f3d6dc"
+selection_foreground = "#2e2433"
+opacity = 1.0
+palette = ["#2e2433", "#f0708f", "#8fd0a8", "#f0cf8a", "#8fa8f0", "#c79cf0", "#8fd6dc", "#f3d6dc",
+           "#70596f", "#f79ab1", "#b0e3c2", "#f6dea9", "#b0c1f6", "#dbbcf6", "#b0e6ea", "#fff5f7"]
