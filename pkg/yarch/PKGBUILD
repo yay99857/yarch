@@ -1,0 +1,23 @@
+# The Yarch project layer as a package: CLI, defaults, themes, plugins, per-user setup.
+# Built by pkg/build.sh, which exports YARCH_SRC (the repository root) and YARCH_PKGVER.
+pkgname=yarch
+pkgver=${YARCH_PKGVER:?run pkg/build.sh}
+pkgrel=1
+pkgdesc="Yarch: CLI, defaults, themes and plugins"
+arch=(any)
+url="https://github.com/yay99857/yarch"
+license=(MIT)
+depends=(python jq curl git imagemagick)
+options=(!strip !debug)
+
+package() {
+    local src=${YARCH_SRC:?} dest=$pkgdir/usr/share/yarch dir
+    install -d "$dest" "$pkgdir/usr/bin"
+    for dir in bin default config themes plugins install migrations registry agents docs; do
+        [[ -d $src/$dir ]] && cp -a --no-preserve=ownership "$src/$dir" "$dest/"
+    done
+    install -m644 "$src/version" "$dest/version"
+    find "$dest" -name __pycache__ -prune -exec rm -rf {} +
+    ln -s /usr/share/yarch/bin/yarch "$pkgdir/usr/bin/yarch"
+    install -Dm644 "$src/LICENSE" "$pkgdir/usr/share/licenses/yarch/LICENSE"
+}

@@ -1,0 +1,10 @@
+NAME="Yarch"
+PRETTY_NAME="Yarch"
+ID=yarch
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;235;160;179"
+HOME_URL="https://github.com/yay99857/yarch"
+DOCUMENTATION_URL="https://github.com/yay99857/yarch/tree/main/docs"
+SUPPORT_URL="https://github.com/yay99857/yarch/issues"
+BUG_REPORT_URL="https://github.com/yay99857/yarch/issues"

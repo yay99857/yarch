@@ -1,0 +1,19 @@
+# The one cursor theme the defaults name (default/hypr/yarch.lua), repackaged from the
+# upstream release so an install never has to build from the AUR.
+pkgname=bibata-modern-classic
+pkgver=2.0.7
+pkgrel=1
+pkgdesc="Bibata Modern Classic cursor theme"
+arch=(any)
+url="https://github.com/ful1e5/Bibata_Cursor"
+license=(GPL-3.0-or-later)
+provides=(bibata-cursor-theme)
+conflicts=(bibata-cursor-theme)
+options=(!strip !debug)
+source=("$pkgname-$pkgver.tar.xz::$url/releases/download/v$pkgver/Bibata-Modern-Classic.tar.xz")
+sha256sums=('7d3495864e5bbef02f5e77de760b2905903b63c71495a78ef6306d19a3b556d8')
+
+package() {
+    install -d "$pkgdir/usr/share/icons"
+    cp -a --no-preserve=ownership "$srcdir/Bibata-Modern-Classic" "$pkgdir/usr/share/icons/"
+}

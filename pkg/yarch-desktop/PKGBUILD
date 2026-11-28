@@ -1,0 +1,13 @@
+# Meta package generated from install/packages/base.packages: one source of truth for the
+# package lists. Built by pkg/build.sh (exports YARCH_SRC and YARCH_PKGVER).
+pkgname=yarch-desktop
+pkgver=${YARCH_PKGVER:?run pkg/build.sh}
+pkgrel=1
+pkgdesc="Yarch desktop: Hyprland, bar, terminal and everything the defaults use"
+arch=(any)
+url="https://github.com/yay99857/yarch"
+license=(MIT)
+options=(!strip !debug)
+depends=(yarch bibata-cursor-theme $(sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "${YARCH_SRC:?}/install/packages/base.packages"))
+
+package() { :; }

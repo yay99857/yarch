@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Snapshotting the system before the transaction...
+When = PreTransaction
+Exec = /usr/bin/yarch-snapshot create --hook pacman

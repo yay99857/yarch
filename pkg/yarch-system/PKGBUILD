@@ -1,0 +1,25 @@
+# What makes an installed machine Yarch rather than Arch with a desktop: the distribution
+# identity, bootable btrfs snapshots before every upgrade, and zram swap.
+# Installed by the ISO; never pulled in by install.sh on somebody's existing Arch system.
+pkgname=yarch-system
+pkgver=${YARCH_PKGVER:?run pkg/build.sh}
+pkgrel=1
+pkgdesc="Yarch system integration: identity, snapshots, zram"
+arch=(any)
+url="https://github.com/yay99857/yarch"
+license=(MIT)
+depends=(filesystem btrfs-progs zram-generator)
+install=yarch-system.install
+options=(!strip !debug)
+
+package() {
+    local f=${YARCH_SRC:?}/pkg/yarch-system/files
+    install -Dm755 "$f/yarch-snapshot" "$pkgdir/usr/bin/yarch-snapshot"
+    install -Dm644 "$f/os-release" "$pkgdir/usr/share/yarch-system/os-release"
+    install -Dm644 "$f/issue" "$pkgdir/usr/share/yarch-system/issue"
+    install -Dm644 "$f/00-yarch-snapshot.hook" "$pkgdir/usr/share/libalpm/hooks/00-yarch-snapshot.hook"
+    install -Dm644 "$f/yarch-identity.hook" "$pkgdir/usr/share/libalpm/hooks/yarch-identity.hook"
+    install -Dm755 "$f/yarch-identity" "$pkgdir/usr/share/yarch-system/yarch-identity"
+    install -Dm644 "$f/zram-generator.conf" "$pkgdir/usr/lib/systemd/zram-generator.conf"
+    install -Dm644 "$f/99-yarch-zram.conf" "$pkgdir/usr/lib/sysctl.d/99-yarch-zram.conf"
+}

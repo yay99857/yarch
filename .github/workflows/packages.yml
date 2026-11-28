@@ -1,0 +1,56 @@
+name: packages
+
+# Builds the [yarch] pacman repository and publishes it as the assets of the release
+# tagged "repo" (see pkg/README.md). Installed systems update from there.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: packages
+  cancel-in-progress: false
+
+jobs:
+  repo:
+    runs-on: ubuntu-latest
+    container: archlinux/archlinux:latest
+    steps:
+      - name: Tools
+        run: pacman -Syu --noconfirm --needed git fakeroot binutils gnupg github-cli
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build (signed when YARCH_GPG_KEY is set)
+        env:
+          YARCH_GPG_KEY: ${{ secrets.YARCH_GPG_KEY }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          useradd -m builder
+          args=()
+          if [ -n "$YARCH_GPG_KEY" ]; then
+            printf '%s' "$YARCH_GPG_KEY" | runuser -u builder -- gpg --batch --import
+            key=$(runuser -u builder -- gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')
+            args=(--sign "$key")
+          fi
+          export YARCH_PKGVER="$(cat version).r$(git rev-list --count HEAD)"
+          bash pkg/build.sh --native --out "$RUNNER_TEMP/repo" "${args[@]}"
+
+      - name: Publish to the "repo" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/repo"
+          gh release view repo --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create repo --repo "$GITHUB_REPOSITORY" --title "Package repository" \
+              --notes "The [yarch] pacman repository. Not a release to download by hand: see pkg/README.md." --latest=false
+          # Drop packages of older versions, then upload this build.
+          gh release view repo --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | while read -r name; do
+            [ -e "$name" ] || gh release delete-asset repo "$name" --repo "$GITHUB_REPOSITORY" --yes
+          done
+          gh release upload repo --repo "$GITHUB_REPOSITORY" --clobber ./*

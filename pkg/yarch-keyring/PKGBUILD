@@ -1,0 +1,19 @@
+# The key that signs the [yarch] repository, for pacman-key --populate yarch.
+# Only built when yarch.gpg exists next to this file (see pkg/README.md, "Signing").
+pkgname=yarch-keyring
+pkgver=${YARCH_PKGVER:?run pkg/build.sh}
+pkgrel=1
+pkgdesc="Yarch PGP keyring"
+arch=(any)
+url="https://github.com/yay99857/yarch"
+license=(MIT)
+options=(!strip !debug)
+install=yarch-keyring.install
+
+package() {
+    local here=${YARCH_SRC:?}/pkg/yarch-keyring f
+    for f in yarch.gpg yarch-trusted; do
+        install -Dm644 "$here/$f" "$pkgdir/usr/share/pacman/keyrings/$f"
+    done
+    install -Dm644 /dev/null "$pkgdir/usr/share/pacman/keyrings/yarch-revoked"
+}

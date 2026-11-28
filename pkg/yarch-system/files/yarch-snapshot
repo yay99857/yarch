@@ -1,0 +1,289 @@
+#!/usr/bin/env bash
+# yarch-snapshot: btrfs snapshots of the root subvolume, each one bootable from the boot menu.
+#
+#   yarch-snapshot list                  snapshots, newest last (* = the one booted now)
+#   yarch-snapshot create [description]  take one now
+#   yarch-snapshot rollback [id]         make a snapshot the system again, then reboot;
+#                                        without an id: the snapshot booted right now
+#   yarch-snapshot delete <id>...        remove snapshots
+#   yarch-snapshot clean                 delete the old roots that rollbacks left behind
+#
+# A snapshot is a writable btrfs snapshot of / in /.snapshots/<id>, plus a copy of the
+# kernel and initramfs that were in /boot at that moment (/boot/yarch/<hash>/, shared
+# between snapshots with the same kernel), plus a boot menu entry. So a snapshot always
+# boots with the kernel its own modules belong to, whatever happened to /boot since.
+# /home, /var/log and the package cache are separate subvolumes and are never rolled back.
+#
+# A pacman hook runs `create --hook pacman` before every upgrade or removal; the newest
+# $KEEP (5, or KEEP= in /etc/yarch-snapshot.conf) are kept.
+#
+# To undo a bad update: reboot, pick "Yarch snapshot N" in the boot menu, check that the
+# system is fine, then run `sudo yarch-snapshot rollback` and reboot.
+set -euo pipefail
+
+SNAPDIR=/.snapshots
+BOOT=/boot
+STORE=$BOOT/yarch
+CMDLINE_FILE=/etc/kernel/cmdline
+KEEP=5
+HOOK=0
+if [[ -r /etc/yarch-snapshot.conf ]]; then
+    k=$(sed -n 's/^KEEP=\([0-9]\+\)$/\1/p' /etc/yarch-snapshot.conf | tail -n1)
+    [[ -n "$k" ]] && KEEP=$k
+fi
+
+say() { printf 'yarch-snapshot: %s\n' "$*"; }
+die() { printf 'yarch-snapshot: error: %s\n' "$*" >&2; exit 1; }
+usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; }
+
+# Snapshots need a btrfs root with the @snapshots subvolume mounted at /.snapshots,
+# which is how the Yarch installer lays a disk out.
+supported() {
+    [[ "$(findmnt -no FSTYPE / 2>/dev/null)" == btrfs ]] &&
+        [[ "$(findmnt -no FSTYPE "$SNAPDIR" 2>/dev/null)" == btrfs ]] &&
+        [[ -r "$CMDLINE_FILE" ]]
+}
+
+need_root() { ((EUID == 0)) || die "run as root (sudo yarch-snapshot $*)"; }
+need_supported() { supported || die "not available: / is not a Yarch btrfs layout (no $SNAPDIR subvolume or no $CMDLINE_FILE)"; }
+
+ids() {
+    local f
+    for f in "$SNAPDIR"/*.info; do
+        [[ -e "$f" ]] || continue
+        f=${f##*/}
+        printf '%s\n' "${f%.info}"
+    done | sort -n
+}
+
+# info ID KEY: one value from /.snapshots/<id>.info ("key=value" lines).
+info() { sed -n "s/^$2=//p" "$SNAPDIR/$1.info" 2>/dev/null | head -n1; }
+
+# The id of the snapshot this system was booted from, or nothing on a normal boot.
+booted_id() { sed -n 's/.*rootflags=[^ ]*subvol=@snapshots\/\([0-9]\+\).*/\1/p' /proc/cmdline; }
+
+# The kernel the default boot entry uses: linux if installed, else the first one found.
+kernel_name() {
+    local k
+    if [[ -e $BOOT/vmlinuz-linux ]]; then echo linux; return; fi
+    for k in "$BOOT"/vmlinuz-*; do
+        [[ -e "$k" ]] || continue
+        echo "${k##*/vmlinuz-}"
+        return
+    done
+    return 1
+}
+
+# Kernel command line of snapshot ID: the system's own, pointed at the snapshot subvolume.
+snapshot_cmdline() {
+    local line
+    line=$(tr '\n' ' ' <"$CMDLINE_FILE")
+    [[ "$line" == *"rootflags=subvol=@ "* || "$line" == *"rootflags=subvol=@" ]] ||
+        die "$CMDLINE_FILE has no 'rootflags=subvol=@'"
+    line=${line/rootflags=subvol=@/rootflags=subvol=@snapshots\/$1}
+    printf '%s' "${line% }"
+}
+
+# Rewrite every boot menu entry from the .info files (systemd-boot and/or GRUB).
+write_entries() {
+    local id hash kname title f boot_uuid
+    if [[ -d $BOOT/loader/entries ]]; then
+        rm -f "$BOOT"/loader/entries/yarch-snapshot-*.conf
+        for id in $(ids); do
+            hash=$(info "$id" kernel)
+            [[ -n "$hash" && -d $STORE/$hash ]] || continue
+            kname=$(info "$id" kname)
+            printf 'title   Yarch snapshot %s (%s, %s)\nlinux   /yarch/%s/vmlinuz-%s\ninitrd  /yarch/%s/initramfs-%s.img\noptions %s\n' \
+                "$id" "$(info "$id" date)" "$(info "$id" desc)" "$hash" "$kname" "$hash" "$kname" \
+                "$(snapshot_cmdline "$id")" >"$BOOT/loader/entries/yarch-snapshot-$id.conf"
+        done
+    fi
+    if [[ -d $BOOT/grub ]]; then
+        # grub.cfg (from grub-mkconfig) sources custom.cfg when it exists, so the menu
+        # never has to be regenerated. Paths are relative to the /boot partition.
+        f=$BOOT/grub/custom.cfg
+        boot_uuid=$(findmnt -no UUID "$BOOT")
+        {
+            echo "# Written by yarch-snapshot. Do not edit."
+            [[ -n "$(ids)" ]] && echo "submenu 'Yarch snapshots' {"
+            for id in $(ids | sort -rn); do
+                hash=$(info "$id" kernel)
+                [[ -n "$hash" && -d $STORE/$hash ]] || continue
+                kname=$(info "$id" kname)
+                title="Yarch snapshot $id ($(info "$id" date), $(info "$id" desc))"
+                printf "    menuentry '%s' {\n        search --no-floppy --fs-uuid --set=root %s\n        linux /yarch/%s/vmlinuz-%s %s\n        initrd /yarch/%s/initramfs-%s.img\n    }\n" \
+                    "${title//\'/}" "$boot_uuid" "$hash" "$kname" "$(snapshot_cmdline "$id")" "$hash" "$kname"
+            done
+            [[ -n "$(ids)" ]] && echo "}"
+        } >"$f.tmp"
+        mv "$f.tmp" "$f"
+    fi
+}
+
+# Drop kernel copies no snapshot refers to any more.
+gc_store() {
+    local dir hash id used
+    [[ -d $STORE ]] || return 0
+    for dir in "$STORE"/*/; do
+        [[ -d "$dir" ]] || continue
+        hash=$(basename "$dir")
+        used=0
+        for id in $(ids); do [[ "$(info "$id" kernel)" == "$hash" ]] && used=1 && break; done
+        ((used)) || rm -rf "$dir"
+    done
+}
+
+delete_one() {
+    local id=$1
+    [[ -e $SNAPDIR/$id.info || -d $SNAPDIR/$id ]] || die "no snapshot $id"
+    [[ "$(booted_id)" != "$id" ]] || die "snapshot $id is the running system; boot the normal entry first"
+    if [[ -d $SNAPDIR/$id ]]; then
+        btrfs subvolume delete -R "$SNAPDIR/$id" >/dev/null 2>&1 ||
+            btrfs subvolume delete "$SNAPDIR/$id" >/dev/null
+    fi
+    rm -f "$SNAPDIR/$id.info"
+}
+
+prune() {
+    local all=() n i
+    mapfile -t all < <(ids)
+    n=$((${#all[@]} - KEEP))
+    for ((i = 0; i < n; i++)); do
+        [[ "$(booted_id)" == "${all[i]}" ]] && continue
+        delete_one "${all[i]}"
+    done
+}
+
+cmd_create() {
+    local desc="manual" id last kname hash="" tmp
+    if [[ "${1:-}" == --hook ]]; then
+        HOOK=1
+        desc="before ${2:-transaction}"
+        # Never get in the way of pacman: unsupported layouts and chroots are skipped quietly.
+        supported || exit 0
+        systemd-detect-virt --quiet --chroot 2>/dev/null && exit 0
+    else
+        [[ -n "${1:-}" ]] && desc=$*
+        need_root create
+        need_supported
+    fi
+    desc=${desc//[$'\n\r']/ }
+    last=$(ids | tail -n1)
+    id=$((${last:-0} + 1))
+
+    btrfs subvolume snapshot / "$SNAPDIR/$id" >/dev/null
+    if kname=$(kernel_name) && [[ -e $BOOT/initramfs-$kname.img ]]; then
+        hash=$(cat "$BOOT/vmlinuz-$kname" "$BOOT/initramfs-$kname.img" | sha256sum | cut -c1-16)
+        if [[ ! -d $STORE/$hash ]]; then
+            tmp=$STORE/.tmp-$$
+            rm -rf "$tmp"
+            if mkdir -p "$tmp" && cp "$BOOT/vmlinuz-$kname" "$BOOT/initramfs-$kname.img" "$tmp/" 2>/dev/null; then
+                mv "$tmp" "$STORE/$hash"
+            else
+                rm -rf "$tmp"
+                hash=""
+                say "warning: no room in $BOOT for a kernel copy; snapshot $id gets no boot entry"
+            fi
+        fi
+    fi
+    printf 'date=%s\ndesc=%s\nkernel=%s\nkname=%s\n' "$(date '+%F %H:%M')" "$desc" "$hash" "${kname:-}" \
+        >"$SNAPDIR/$id.info"
+    prune
+    gc_store
+    write_entries
+    say "snapshot $id created ($desc)"
+}
+
+cmd_list() {
+    need_supported
+    local id booted mark
+    booted=$(booted_id)
+    [[ -n "$(ids)" ]] || { say "no snapshots yet"; return 0; }
+    printf '   %-4s %-17s %-10s %s\n' ID DATE BOOTABLE DESCRIPTION
+    for id in $(ids); do
+        mark=" "
+        [[ "$id" == "$booted" ]] && mark="*"
+        printf ' %s %-4s %-17s %-10s %s\n' "$mark" "$id" "$(info "$id" date)" \
+            "$([[ -n "$(info "$id" kernel)" ]] && echo yes || echo no)" "$(info "$id" desc)"
+    done
+    [[ -z "$booted" ]] || say "running from snapshot $booted: 'sudo yarch-snapshot rollback' makes it permanent"
+}
+
+cmd_delete() {
+    need_root delete
+    need_supported
+    (($#)) || die "delete needs at least one id"
+    local id
+    for id in "$@"; do
+        [[ "$id" =~ ^[0-9]+$ ]] || die "not a snapshot id: $id"
+        delete_one "$id"
+        say "snapshot $id deleted"
+    done
+    gc_store
+    write_entries
+}
+
+# Mount the top of the btrfs filesystem (where @, @home, @snapshots live) at $TOP.
+TOP=""
+mount_top() {
+    local dev
+    dev=$(findmnt -no SOURCE / | sed 's/\[.*//')
+    TOP=$(mktemp -d /run/yarch-snapshot.XXXXXX)
+    mount -o subvolid=5 "$dev" "$TOP"
+    trap 'umount "$TOP" 2>/dev/null; rmdir "$TOP" 2>/dev/null' EXIT
+}
+
+cmd_rollback() {
+    need_root rollback
+    need_supported
+    local id=${1:-} hash kname old
+    [[ -n "$id" ]] || id=$(booted_id)
+    [[ -n "$id" ]] || die "which snapshot? See 'yarch-snapshot list' (or boot one from the boot menu first)"
+    [[ "$id" =~ ^[0-9]+$ && -d $SNAPDIR/$id ]] || die "no snapshot $id"
+    mount_top
+    [[ -d $TOP/@ && -d $TOP/@snapshots/$id ]] || die "unexpected subvolume layout on this disk"
+
+    old=@rollback-$(date +%Y%m%d-%H%M%S)
+    mv "$TOP/@" "$TOP/$old"
+    if ! btrfs subvolume snapshot "$TOP/@snapshots/$id" "$TOP/@" >/dev/null; then
+        mv "$TOP/$old" "$TOP/@"
+        die "could not restore snapshot $id; nothing was changed"
+    fi
+    hash=$(info "$id" kernel)
+    kname=$(info "$id" kname)
+    if [[ -n "$hash" && -d $STORE/$hash ]]; then
+        cp "$STORE/$hash/vmlinuz-$kname" "$STORE/$hash/initramfs-$kname.img" "$BOOT/"
+    else
+        say "warning: snapshot $id has no kernel copy; /boot keeps the current kernel"
+    fi
+    say "snapshot $id is the system again. Reboot now."
+    say "the previous root is kept as $old; after rebooting, 'sudo yarch-snapshot clean' deletes it"
+}
+
+cmd_clean() {
+    need_root clean
+    need_supported
+    local dir n=0 current
+    mount_top
+    current=$(findmnt -no FSROOT /)
+    for dir in "$TOP"/@rollback-*; do
+        [[ -d "$dir" ]] || continue
+        if [[ "/${dir##*/}" == "$current" ]]; then
+            say "${dir##*/} is the running system: reboot first"
+            continue
+        fi
+        btrfs subvolume delete -R "$dir" >/dev/null 2>&1 || btrfs subvolume delete "$dir" >/dev/null
+        n=$((n + 1))
+    done
+    say "$n old root(s) deleted"
+}
+
+case "${1:-}" in
+    create) shift; cmd_create "$@" ;;
+    list | "") cmd_list ;;
+    rollback) shift; cmd_rollback "$@" ;;
+    delete) shift; cmd_delete "$@" ;;
+    clean) cmd_clean ;;
+    -h | --help | help) usage ;;
+    *) usage >&2; exit 2 ;;
+esac

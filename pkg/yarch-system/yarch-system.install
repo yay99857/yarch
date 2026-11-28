@@ -1,0 +1,5 @@
+post_install() { usr/share/yarch-system/yarch-identity; }
+post_upgrade() { usr/share/yarch-system/yarch-identity; }
+post_remove() {
+    echo "yarch-system removed: reinstall 'filesystem' to get Arch's os-release and issue back."
+}

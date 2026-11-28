@@ -1,0 +1,6 @@
+#!/bin/sh
+# os-release and issue belong to Arch's `filesystem` package, which rewrites them on its
+# own upgrades. This puts Yarch's back; run by this package's install script and by
+# yarch-identity.hook after any transaction that touched them.
+install -m644 /usr/share/yarch-system/os-release /usr/lib/os-release
+install -m644 /usr/share/yarch-system/issue /etc/issue
