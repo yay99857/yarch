@@ -1,0 +1,12 @@
+#custom-streamers {
+  margin: 6px 5px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: alpha(@text, 0.06);
+  color: @text_dim;
+  transition: background 160ms ease;
+}
+#custom-streamers:hover { background: alpha(@text, 0.13); }
+#custom-streamers.live { background: alpha(@error, 0.18); color: @error; }
+#custom-streamers.stale,
+#custom-streamers.empty    { background: transparent; color: @text_faint; }

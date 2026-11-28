@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Favorite streamers live on Twitch and Kick, as a waybar module.
+
+  streamers              one line per favorite: streaming now or offline
+  streamers --waybar     JSON for the custom/streamers module
+
+Favorites come from the environment, comma separated:
+
+  STREAMERS_TWITCH   twitch logins   (default "fefetamina,surskity11")
+  STREAMERS_KICK     kick  slugs     (default "baianoTV")
+
+The module prints one JSON line: {"text": ..., "tooltip": ..., "class": ...}.
+`class` is "live" when at least one favorite is streaming, "empty" when none is.
+
+Sources: the public channel pages. Twitch titles its live pages
+"<login> - Live on Twitch" and its offline pages just "<login> - Twitch".
+Kick renders "<name> is offline" on the offline player, so a page without it is live.
+Every network call times out; an unreadable favorite counts as offline, never as a crash.
+"""
+
+import json
+import os
+import re
+import sys
+import urllib.request
+from html import escape
+
+TIMEOUT = 8                      # seconds per network call
+OFFLINE = re.compile(r">[^<]*? is offline</p>")
+
+
+def fetch(url, timeout=TIMEOUT):
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                           "(KHTML, like Gecko) Chrome/120.0 Safari/537.36"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def twitch_online(login, timeout=TIMEOUT):
+    try:
+        html = fetch(f"https://www.twitch.tv/{login}", timeout)
+    except Exception:
+        return False
+    m = re.search(r"<title[^>]*>([^<]*)</title>", html, re.I)
+    return bool(m) and "live on twitch" in m.group(1).lower()
+
+
+def kick_online(slug, timeout=TIMEOUT):
+    try:
+        html = fetch(f"https://kick.com/{slug}", timeout)
+    except Exception:
+        return False
+    # the offline player renders "<name> is offline"; a live channel has no such block
+    return OFFLINE.search(html) is None
+
+
+def favorites():
+    """Every favorite as {platform, name}: twitch logins, then kick slugs."""
+    out = []
+    for t in os.environ.get("STREAMERS_TWITCH", "fefetamina,surskity11").split(","):
+        t = t.strip()
+        if t:
+            out.append({"platform": "twitch", "name": t})
+    for k in os.environ.get("STREAMERS_KICK", "baianoTV").split(","):
+        k = k.strip()
+        if k:
+            out.append({"platform": "kick", "name": k})
+    return out
+
+
+def check(fav, timeout=TIMEOUT):
+    online = twitch_online(fav["name"], timeout) if fav["platform"] == "twitch" \
+        else kick_online(fav["name"], timeout)
+    return {"platform": fav["platform"], "name": fav["name"], "online": online}
+
+
+def label(s):
+    return f"{'live on ' + s['platform'].capitalize() if s['online'] else 'offline on ' + s['platform'].capitalize()}"
+
+
+def summary(statuses):
+    return "\n".join(
+        f"{'🔴' if s['online'] else '⚪'} {s['name']} — {label(s)}" for s in statuses)
+
+
+def waybar():
+    statuses = [check(f) for f in favorites()]
+    live = [s for s in statuses if s["online"]]
+    text = f"🔴 {len(live)}" if live else "⚫ 0"
+    tooltip = "\n".join(
+        f"{'🔴' if s['online'] else '⚪'} <b>{escape(s['name'])}</b> — {label(s)}"
+        for s in statuses)
+    print(json.dumps({"text": text, "tooltip": tooltip,
+                      "class": "live" if live else "empty"}, ensure_ascii=False))
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "--waybar":
+        waybar()
+    elif cmd in ("", "--all"):
+        print(summary([check(f) for f in favorites()]))
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

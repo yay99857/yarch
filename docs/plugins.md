@@ -225,6 +225,12 @@ Antigravity figures are fetched in the background and only when `agy` is logged 
 an unauthenticated `agy` opens a browser. The same command works in a terminal as
 `agent-usage`.
 
+**streamers** shows whether the favorite streamers are live in the top bar. Twitch logins go
+in `STREAMERS_TWITCH` (default `fefetamina,surskity11`), kick slugs in `STREAMERS_KICK`
+(default `baianoTV`). The module reads the public channel pages, refreshes every 60 seconds,
+and goes faint when none of the favorites is streaming. Set a variable to empty to drop a
+platform from the list.
+
 ## Troubleshooting
 
 - **The module does not appear.** Check that the `module` in `plugin.toml` matches the key in

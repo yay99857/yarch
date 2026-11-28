@@ -1,0 +1,9 @@
+description = "Favorite streamers live on Twitch and Kick in the topbar"
+packages = ["python"]
+bin = ["streamers"]
+
+[[waybar]]
+bar = "main"
+slot = "right"
+module = "custom/streamers"
+before = "pulseaudio"

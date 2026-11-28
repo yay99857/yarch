@@ -1,0 +1,8 @@
+{
+  "custom/streamers": {
+    "exec": "@plugin@/bin/streamers --waybar",
+    "return-type": "json",
+    "interval": 60,
+    "tooltip": true
+  }
+}
