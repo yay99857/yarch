@@ -17,7 +17,9 @@ yarch() {
 }
 
 python3 -m py_compile "$root/bin/yarch"
-find "$root" -name '*.sh' -not -path '*/vendor/*' -print0 | xargs -0 -n1 bash -n
+find "$root" -name '*.sh' -not -path '*/vendor/*' -not -path '*/iso/out/*' -not -path '*/pkg/out/*' -print0 | xargs -0 -n1 bash -n
+bash -n "$root/iso/profile/airootfs/usr/local/bin/yarch-install"
+bash -n "$root/pkg/yarch-system/files/yarch-snapshot"
 yarch version
 for theme in $(yarch theme list | awk '{print $2}'); do
     echo "$theme" > "$home/.config/yarch/theme"
@@ -34,7 +36,31 @@ yarch doctor > /dev/null || { echo "doctor failed with every plugin enabled"; ya
 yarch migrate --seed
 [ -z "$(yarch migrate --pending)" ]
 if command -v Hyprland > /dev/null; then
-    HOME="$home" YARCH_PATH="$root" Hyprland --verify-config -c "$home/.config/hypr/hyprland.lua" 2>&1 | grep -q 'config ok' \
+    mkdir -p "$home/run" && chmod 700 "$home/run"
+    HOME="$home" YARCH_PATH="$root" XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-$home/run}" \
+        Hyprland --verify-config -c "$home/.config/hypr/hyprland.lua" 2>&1 | grep -q 'config ok' \
         || { echo "Hyprland rejected the default config"; exit 1; }
+fi
+# optional apps and agents: the catalogue parses, and `agents` writes the yarch skill
+# (and nothing ArtCraft-related when no app is installed) without touching the real home
+[ "$(yarch artcraft list | wc -l)" -ge 10 ]
+if yarch artcraft add no-such-app 2> /dev/null; then echo "artcraft accepted an unknown app"; exit 1; fi
+env -u CLAUDE_CONFIG_DIR PATH="/usr/bin:/bin" HOME="$home" YARCH_PATH="$root" "$root/bin/yarch" agents > /dev/null
+[ -f "$home/.claude/skills/yarch/SKILL.md" ]
+bash "$root/iso/profile/airootfs/usr/local/bin/yarch-install" --list-packages | grep -qx 'yarch-desktop' \
+    || { echo "yarch-install --list-packages missing yarch-desktop"; exit 1; }
+# the ISO installer: a preseeded dry run must reach the end
+conf=$home/yarch.conf
+printf 'KEYMAP=us\nTIMEZONE=UTC\nHOSTNAME=box\nUSERNAME=alice\nPASSWORD=pw\nDISK=/dev/null\nENCRYPT=no\nLOCALE=pt_BR\nDOTFILES=\nAUTO_ERASE=yes\n' > "$conf"
+if command -v lsblk > /dev/null && [ -n "$(lsblk -dpno NAME 2> /dev/null)" ]; then
+    sed -i "s|^DISK=.*|DISK=$(lsblk -dpno NAME,TYPE | awk '$2 == "disk" {print $1; exit}')|" "$conf"
+    YARCH_CONF="$conf" YARCH_FIRMWARE=uefi bash "$root/iso/profile/airootfs/usr/local/bin/yarch-install" --dry-run \
+        < /dev/null > "$home/dry-run.log" 2>&1 || { echo "yarch-install dry run failed"; tail -5 "$home/dry-run.log"; exit 1; }
+    grep -q 'yarch-snapshot create' "$home/dry-run.log" || { echo "yarch-install dry run did not take the first snapshot"; exit 1; }
+    # BIOS + encryption + NVIDIA takes the other branches
+    printf 'LUKS_PASSWORD=pw\n' >> "$conf" && sed -i 's/^ENCRYPT=no/ENCRYPT=yes/' "$conf"
+    YARCH_CONF="$conf" YARCH_FIRMWARE=bios YARCH_GPU="intel nvidia" bash "$root/iso/profile/airootfs/usr/local/bin/yarch-install" --dry-run \
+        < /dev/null > "$home/dry-run.log" 2>&1 || { echo "yarch-install dry run (bios) failed"; tail -5 "$home/dry-run.log"; exit 1; }
+    grep -q 'pacstrap .* grub .*nvidia-open' "$home/dry-run.log" || { echo "yarch-install dry run (bios) installs the wrong packages"; exit 1; }
 fi
 echo "smoke test passed"

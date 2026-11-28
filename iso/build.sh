@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# Build the Yarch live ISO: archiso's releng profile + iso/profile/ on top, built with
-# mkarchiso inside a privileged Arch container. Output: iso/out/yarch-<date>-x86_64.iso
-# and a .sha256 next to it.
+# Build the Yarch live ISO: archiso's releng profile + iso/profile/ on top, rebranded,
+# with the Yarch packages built from this checkout and carried on the ISO as a pacman
+# repository. Everything runs in a privileged Arch container.
+# Output: iso/out/yarch-<date>-x86_64.iso and a .sha256 next to it.
 #
-#   iso/build.sh [--ref <git ref>] [--repo <url>] [--local] [--config <yarch.conf>]
+#   iso/build.sh [--offline] [--config <yarch.conf>] [--repo-url <url>] [--signed]
 #
-#   --ref <ref>        git ref the installer checks out (default: main)
-#   --repo <url>       git repo the installer clones (default: the Yarch repo)
-#   --local            embed this working tree at /usr/share/yarch; the installer then
-#                      installs from it instead of cloning (packages still come online)
+#   --offline          also carry every Arch package an install can need, so the installer
+#                      works without a network (a much bigger ISO)
 #   --config <file>    embed a yarch.conf (preseeded answers) at /yarch.conf in the ISO
+#   --repo-url <url>   where installed systems get Yarch package updates from
+#                      (default: the "repo" release of the Yarch repository on GitHub)
+#   --signed           that repository is signed: installed systems require signatures
+#                      (needs pkg/yarch-keyring/yarch.gpg; see pkg/README.md)
 #   --engine <name>    docker or podman (default: whichever is installed, podman first)
 set -euo pipefail
 
@@ -19,9 +22,9 @@ set -euo pipefail
 # and paste the result here, e.g. BUILD_IMAGE="docker.io/archlinux/archlinux@sha256:<digest>".
 BUILD_IMAGE="docker.io/archlinux/archlinux:latest"
 
-YARCH_REPO="https://github.com/yay99857/yarch.git"
-YARCH_REF="main"
-EMBED_LOCAL=0
+REPO_URL="https://github.com/yay99857/yarch/releases/download/repo"
+OFFLINE=0
+SIGNED=no
 CONFIG_FILE=""
 ENGINE=""
 
@@ -30,13 +33,13 @@ REPO_ROOT=$(dirname "$ISO_DIR")
 OUT_DIR=$ISO_DIR/out
 
 die() { printf 'build.sh: %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while (($#)); do
     case "$1" in
-        --ref) [[ $# -ge 2 ]] || die "--ref needs a value"; YARCH_REF=$2; shift 2 ;;
-        --repo) [[ $# -ge 2 ]] || die "--repo needs a value"; YARCH_REPO=$2; shift 2 ;;
-        --local) EMBED_LOCAL=1; shift ;;
+        --offline) OFFLINE=1; shift ;;
+        --signed) SIGNED=yes; shift ;;
+        --repo-url) [[ $# -ge 2 ]] || die "--repo-url needs a value"; REPO_URL=$2; shift 2 ;;
         --config) [[ $# -ge 2 ]] || die "--config needs a value"; CONFIG_FILE=$2; shift 2 ;;
         --engine) [[ $# -ge 2 ]] || die "--engine needs a value"; ENGINE=$2; shift 2 ;;
         -h | --help) usage; exit 0 ;;
@@ -44,8 +47,10 @@ while (($#)); do
     esac
 done
 
-[[ "$YARCH_REF" =~ ^[A-Za-z0-9._/-]+$ ]] || die "invalid --ref: $YARCH_REF"
-[[ "$YARCH_REPO" =~ ^[^[:space:]\'\"]+$ ]] || die "invalid --repo: $YARCH_REPO"
+[[ "$REPO_URL" =~ ^https?://[^[:space:]\'\"]+$ ]] || die "invalid --repo-url: $REPO_URL"
+if [[ "$SIGNED" == yes && ! -f $REPO_ROOT/pkg/yarch-keyring/yarch.gpg ]]; then
+    die "--signed needs pkg/yarch-keyring/yarch.gpg (see pkg/README.md)"
+fi
 if [[ -n "$CONFIG_FILE" ]]; then
     [[ -f "$CONFIG_FILE" ]] || die "--config: no such file: $CONFIG_FILE"
     CONFIG_FILE=$(cd "$(dirname "$CONFIG_FILE")" && pwd)/$(basename "$CONFIG_FILE")
@@ -59,21 +64,27 @@ if [[ -z "$ENGINE" ]]; then
 fi
 command -v "$ENGINE" >/dev/null || die "$ENGINE is not installed"
 
+# Same version rule as pkg/build.sh, computed here because git refuses to read the
+# read-only mount (owned by another user) inside the container.
+PKGVER=$(tr -d '[:space:]' <"$REPO_ROOT/version")
+if count=$(git -C "$REPO_ROOT" rev-list --count HEAD 2>/dev/null); then PKGVER+=".r$count"; fi
+
 mkdir -p "$OUT_DIR"
 
 MOUNTS=(-v "$REPO_ROOT:/src:ro" -v "$OUT_DIR:/out")
 [[ -n "$CONFIG_FILE" ]] && MOUNTS+=(-v "$CONFIG_FILE:/yarch.conf:ro")
 
 printf 'Building with %s in %s\n' "$ENGINE" "$BUILD_IMAGE"
-printf '  repo %s @ %s, embed local tree: %s, yarch.conf: %s\n' \
-    "$YARCH_REPO" "$YARCH_REF" "$([[ $EMBED_LOCAL == 1 ]] && echo yes || echo no)" "${CONFIG_FILE:-none}"
+printf '  yarch packages %s, offline: %s, updates from %s (signed: %s), yarch.conf: %s\n' \
+    "$PKGVER" "$([[ $OFFLINE == 1 ]] && echo yes || echo no)" "$REPO_URL" "$SIGNED" "${CONFIG_FILE:-none}"
 
 # --privileged: mkarchiso mounts proc/sys/dev inside the root it builds.
 "$ENGINE" run --rm -i --privileged \
     "${MOUNTS[@]}" \
-    -e YARCH_REPO="$YARCH_REPO" \
-    -e YARCH_REF="$YARCH_REF" \
-    -e EMBED_LOCAL="$EMBED_LOCAL" \
+    -e YARCH_PKGVER="$PKGVER" \
+    -e REPO_URL="$REPO_URL" \
+    -e SIGNED="$SIGNED" \
+    -e OFFLINE="$OFFLINE" \
     -e HAS_CONFIG="$([[ -n "$CONFIG_FILE" ]] && echo 1 || echo 0)" \
     -e HOST_UID="$(id -u)" \
     -e HOST_GID="$(id -g)" \
@@ -82,37 +93,68 @@ printf '  repo %s @ %s, embed local tree: %s, yarch.conf: %s\n' \
 set -euo pipefail
 P=/tmp/profile
 A=$P/airootfs
+REPO=/tmp/yarch-repo
 
-pacman -Syu --noconfirm --needed archiso
+pacman -Syu --noconfirm --needed archiso fakeroot binutils
+
+# The Yarch packages, from this checkout, as a pacman repository.
+rm -rf "$REPO"
+bash /src/pkg/build.sh --native --out "$REPO"
 
 rm -rf "$P" /tmp/work
 cp -r /usr/share/archiso/configs/releng "$P"
 
 # Overlay our files on top of releng.
 cp -a /src/iso/profile/airootfs/. "$A/"
+cp /src/iso/profile/syslinux/splash.png "$P/syslinux/splash.png"
 
+# The live system is Yarch too: yarch-system gives it the identity (os-release, issue).
+printf '\n[yarch]\nSigLevel = Optional TrustAll\nServer = file://%s\n' "$REPO" >>"$P/pacman.conf"
 # Extra live packages (comments and blank lines stripped).
 sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^$/d' /src/iso/profile/packages.extra >>"$P/packages.x86_64"
 
-# Defaults the installer reads.
-printf 'YARCH_REPO=%s\nYARCH_REF=%s\n' "$YARCH_REPO" "$YARCH_REF" >"$A/etc/yarch-iso.conf"
+# What the installer reads: where installed systems get updates from.
+printf 'YARCH_REPO_URL=%s\nYARCH_SIGNED=%s\n' "$REPO_URL" "$SIGNED" >"$A/etc/yarch-iso.conf"
 
-if [[ "$EMBED_LOCAL" == 1 ]]; then
-    mkdir -p "$A/usr/share/yarch"
-    tar -C /src --exclude=./iso/out --exclude=./iso/work -cf - . | tar -C "$A/usr/share/yarch" -xf -
+# The repository the installer installs from, carried on the ISO.
+mkdir -p "$A/opt/yarch-repo"
+cp "$REPO"/* "$A/opt/yarch-repo/"
+if [[ "$OFFLINE" == 1 ]]; then
+    # Every package any install can ask for, with dependencies, into the same repository.
+    mkdir -p /tmp/offline-db
+    mapfile -t wanted < <(bash "$A/usr/local/bin/yarch-install" --list-packages)
+    [[ "$SIGNED" == yes ]] && wanted+=(yarch-keyring)
+    pacman -Syw --noconfirm --config "$P/pacman.conf" --dbpath /tmp/offline-db \
+        --cachedir "$A/opt/yarch-repo" "${wanted[@]}"
+    rm -f "$A"/opt/yarch-repo/*.sig "$A"/opt/yarch-repo/yarch.db* "$A"/opt/yarch-repo/yarch.files*
+    (cd "$A/opt/yarch-repo" && repo-add --quiet yarch.db.tar.gz ./*.pkg.tar.*)
+    touch "$A/opt/yarch-repo/OFFLINE"
 fi
 if [[ "$HAS_CONFIG" == 1 ]]; then
     cp /yarch.conf "$A/yarch.conf"
 fi
 
-# profiledef.sh: our identity, and permissions for our executables.
+# Identity: the image, its boot menus and its directory on the medium say Yarch.
 sed -i \
     -e 's|^iso_name=.*|iso_name="yarch"|' \
     -e 's|^iso_label="ARCH_|iso_label="YARCH_|' \
     -e 's|^iso_publisher=.*|iso_publisher="Yarch <https://github.com/yay99857/yarch>"|' \
-    -e 's|^iso_application=.*|iso_application="Yarch Live/Installer"|' \
+    -e 's|^iso_application=.*|iso_application="Yarch Installer"|' \
+    -e 's|^install_dir=.*|install_dir="yarch"|' \
     "$P/profiledef.sh"
 grep -q '^iso_label="YARCH_' "$P/profiledef.sh" || { echo "profiledef.sh: iso_label not patched" >&2; exit 1; }
+# The offline ISO gets its own file name, so it never overwrites the normal one.
+[[ "$OFFLINE" == 1 ]] && sed -i 's|^iso_name=.*|iso_name="yarch-offline"|' "$P/profiledef.sh"
+sed -i \
+    -e 's/Arch Linux \(install\|live\) medium/Yarch Installer/g' \
+    -e 's/Arch Linux/Yarch/g' \
+    "$P"/syslinux/*.cfg "$P"/efiboot/loader/entries/*.conf "$P"/grub/*.cfg
+if grep -rIl 'Arch Linux' "$P/syslinux" "$P/efiboot" "$P/grub"; then
+    echo "boot menus still mention Arch Linux (files above)" >&2
+    exit 1
+fi
+grep -rq 'Yarch Installer' "$P/efiboot/loader/entries" "$P/syslinux" "$P/grub" ||
+    { echo "boot menus were not rebranded: releng changed, update iso/build.sh" >&2; exit 1; }
 {
     # Use zstd for SquashFS: much faster than xz and avoids squashfs-tools 4.7.x xz uncompress error 9.
     echo "airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '12' '-b' '1M')"
@@ -120,14 +162,6 @@ grep -q '^iso_label="YARCH_' "$P/profiledef.sh" || { echo "profiledef.sh: iso_la
     echo '  ["/usr/local/bin/yarch-install"]="0:0:755"'
     echo '  ["/root/.automated_script.sh"]="0:0:755"'
     [[ "$HAS_CONFIG" == 1 ]] && echo '  ["/yarch.conf"]="0:0:600"'
-    if [[ "$EMBED_LOCAL" == 1 ]]; then
-        # mkarchiso copies airootfs with --no-preserve=mode, so executables in the embedded
-        # tree need explicit entries or they lose their x bit.
-        (cd "$A" && find usr/share/yarch -type f -perm -u+x -not -path '*/.git/*') | while IFS= read -r f; do
-            [[ "$f" =~ ^[A-Za-z0-9._/+-]+$ ]] || { echo "unsupported file name in tree: $f" >&2; exit 1; }
-            printf '  ["/%s"]="0:0:755"\n' "$f"
-        done
-    fi
     echo ')'
 } >>"$P/profiledef.sh"
 bash -n "$P/profiledef.sh"

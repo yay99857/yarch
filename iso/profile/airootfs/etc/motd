@@ -1,0 +1,8 @@
+
+  Yarch live system
+
+  yarch-install            start the installer again
+  yarch-install --plain    the same, with plain text questions
+  iwctl                    Wi-Fi by hand (the installer also has a Wi-Fi menu)
+  /tmp/yarch-install.log   what the last run did
+

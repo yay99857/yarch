@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# yarch-install: the Yarch live installer.
+# yarch-install: the Yarch installer, started on tty1 of the live ISO.
 #
-# Installs a base Arch Linux system to one whole disk (which is ERASED), then runs the
-# Yarch installer (install/all.sh) for the new user inside arch-chroot.
+# Installs Yarch to one whole disk (which is ERASED): btrfs with snapshots, optional
+# LUKS2 encryption, the Yarch packages from the repository carried on the ISO, drivers
+# for the graphics card found, and the desktop set up for the new user.
 #
-#   yarch-install              interactive install (run as root on the live ISO)
-#   yarch-install --dry-run    print every command instead of running it; never touches
-#                              a disk, works as a normal user (reads lsblk only)
+#   yarch-install                  interactive install (run as root on the live ISO)
+#   yarch-install --dry-run        print every command instead of running it; never touches
+#                                  a disk, works as a normal user (reads lsblk and /sys only)
+#   yarch-install --plain          plain text questions instead of the menus
+#   yarch-install --list-packages  every package any install may need (for offline ISOs)
 #
 # Answers can be preseeded from a KEY=value file (see iso/README.md). The first of these
 # that exists is used: $YARCH_CONF, /yarch.conf, /run/archiso/bootmnt/yarch.conf.
@@ -14,35 +17,51 @@
 #
 # Testing-only environment (honoured with --dry-run only):
 #   YARCH_FIRMWARE=uefi|bios   force the firmware mode
+#   YARCH_GPU="nvidia intel"   force the detected graphics vendors
 set -euo pipefail
 
 DRY_RUN=0
+PLAIN=0
+LIST_PACKAGES=0
 TARGET=/mnt
 ISO_DEFAULTS=/etc/yarch-iso.conf
-LOCAL_SOURCE=/usr/share/yarch
+ISO_REPO=/opt/yarch-repo
+PROJECT=/usr/share/yarch
 LOG=/tmp/yarch-install.log
-TEMP_SUDOERS=""
+PACMAN_CONF=/tmp/yarch-pacman.conf
 CRYPT_NAME=root
+BTRFS_OPTS=noatime,compress=zstd
 DESTRUCTIVE=0
 
 usage() {
-    sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 for arg in "$@"; do
     case "$arg" in
         --dry-run) DRY_RUN=1 ;;
+        --plain) PLAIN=1 ;;
+        --list-packages) LIST_PACKAGES=1 ;;
         -h | --help) usage; exit 0 ;;
         *) echo "yarch-install: unknown argument: $arg" >&2; usage >&2; exit 2 ;;
     esac
 done
 
+# Menus need gum and a terminal on both ends; otherwise (pipes, tests, --plain) the same
+# questions are asked as plain text.
+GUM=0
+if ((!PLAIN)) && [[ -t 0 && -t 2 ]] && command -v gum >/dev/null; then GUM=1; fi
+
 # ----------------------------------------------------------------------------- output
 
-say() { printf '%s\n' "$*" >&2; }
-step() { printf '\n==> %s\n' "$*" >&2; }
-warn() { printf 'warning: %s\n' "$*" >&2; }
-die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+LOGGING=0
+log() { if ((LOGGING)); then printf '%s\n' "$*" >>"$LOG"; fi; }
+# A message while a stage's progress line is on screen first wipes that line (it is redrawn).
+clear_line() { if [[ -n "${SPIN_PID:-}" ]]; then printf '\r\033[K' >&2; fi; }
+say() { clear_line; printf '%s\n' "$*" >&2; log "$*"; }
+step() { printf '\n==> %s\n' "$*" >&2; log "==> $*"; }
+warn() { clear_line; printf 'warning: %s\n' "$*" >&2; log "warning: $*"; }
+die() { stage_stop; printf 'error: %s\n' "$*" >&2; log "error: $*"; exit 1; }
 
 # Print a command the way it would be typed.
 show_cmd() {
@@ -51,9 +70,25 @@ show_cmd() {
     printf '%s\n' "$out"
 }
 
-# run CMD...: execute, or print in dry-run mode.
+# run CMD...: execute with its output in the log, or print it in dry-run mode.
 run() {
-    if ((DRY_RUN)); then show_cmd "$@"; else "$@"; fi
+    if ((DRY_RUN)); then
+        show_cmd "$@"
+    else
+        show_cmd "$@" >>"$LOG"
+        "$@" >>"$LOG" 2>&1 </dev/null
+    fi
+}
+
+# run_tty CMD...: like run, but in a pseudo-terminal, so that pacman prints line by line
+# (the package stage turns those lines into a progress bar) instead of in buffered blocks.
+run_tty() {
+    if ((DRY_RUN)); then
+        show_cmd "$@"
+    else
+        show_cmd "$@" >>"$LOG"
+        script -qefc "$(printf '%q ' "$@")" /dev/null >>"$LOG" 2>&1 </dev/null
+    fi
 }
 
 # run_secret LABEL SECRET CMD...: feed SECRET on stdin to CMD; the secret is never printed.
@@ -63,7 +98,8 @@ run_secret() {
     if ((DRY_RUN)); then
         printf '%s  <<< [%s]\n' "$(show_cmd "$@")" "$label"
     else
-        printf '%s' "$secret" | "$@"
+        printf '%s  <<< [%s]\n' "$(show_cmd "$@")" "$label" >>"$LOG"
+        printf '%s' "$secret" | "$@" >>"$LOG" 2>&1
     fi
 }
 
@@ -74,7 +110,8 @@ run_append() {
     if ((DRY_RUN)); then
         printf '%s >> %s\n' "$(show_cmd "$@")" "$file"
     else
-        "$@" >>"$file"
+        printf '%s >> %s\n' "$(show_cmd "$@")" "$file" >>"$LOG"
+        "$@" >>"$file" 2>>"$LOG"
     fi
 }
 
@@ -85,6 +122,7 @@ write_file() {
         printf '+ write %s (mode %s)\n' "$path" "$mode"
         printf '%s\n' "$content" | sed 's/^/|   /'
     else
+        log "+ write $path (mode $mode)"
         install -d -m 0755 "$(dirname "$path")"
         printf '%s\n' "$content" >"$path"
         chmod "$mode" "$path"
@@ -110,6 +148,113 @@ in_chroot() { run arch-chroot "$TARGET" "$@"; }
 # as_user CMD...: run CMD inside the target system as the new user.
 as_user() { in_chroot runuser -u "$USERNAME" -- "$@"; }
 
+# Progress after the confirmation: one line per stage, with a spinner, the elapsed time
+# and the last line of the log. Everything the commands print goes to $LOG.
+# The package stage gets a real progress bar: pacman's log says how many packages there
+# are and names each one as it is downloaded and installed.
+STAGE_MODE=""
+
+# packages_progress: prints "PERCENT<TAB>TEXT" from the pacstrap output in $LOG, or nothing
+# while pacman is still resolving. pacstrap runs in a pseudo-terminal (run_tty) with
+# NoProgressBar, so pacman prints one plain line per package as it starts downloading it
+# and as it installs it. Downloading is the first 60% of the bar, installing the rest.
+packages_progress() {
+    local text total dl inst name
+    text=$(tr -d '\r' <"$LOG" 2>/dev/null)
+    total=$(sed -n 's/^Packages\? (\([0-9]\+\)).*/\1/p' <<<"$text" | tail -n1)
+    [[ -n "$total" ]] && ((total > 0)) || return 0
+    if grep -q 'post-transaction hooks' <<<"$text"; then
+        printf '99\tfinishing up'
+        return 0
+    fi
+    inst=$(grep -c '^installing .*\.\.\.$' <<<"$text" || true)
+    if ((inst > 0)); then
+        ((inst > total)) && inst=$total
+        name=$(grep '^installing .*\.\.\.$' <<<"$text" | tail -n1 | sed -e 's/^installing //' -e 's/\.\.\.$//')
+        printf '%s\tinstalling %s/%s  %s' "$((60 + inst * 39 / total))" "$inst" "$total" "$name"
+    elif grep -q '^checking keyring\|^checking package integrity\|^loading package files' <<<"$text"; then
+        printf '60\tchecking the packages'
+    else
+        # A line appears when a download starts; a few are always in flight.
+        dl=$(grep -c ' downloading\.\.\.$' <<<"$text" || true)
+        dl=$((dl > 5 ? dl - 5 : 0))
+        ((dl > total)) && dl=$total
+        printf '%s\tdownloading %s/%s' "$((dl * 60 / total))" "$dl" "$total"
+    fi
+}
+
+# bar PERCENT: a 24-cell bar.
+bar() {
+    local filled=$(($1 * 24 / 100)) out="" i
+    for ((i = 0; i < 24; i++)); do if ((i < filled)); then out+="█"; else out+="░"; fi; done
+    printf '%s' "$out"
+}
+
+STAGE_N=0
+STAGE_TOTAL=9
+STAGE_MSG=""
+STAGE_START=0
+SPIN_PID=""
+
+stage_stop() {
+    if [[ -n "$SPIN_PID" ]]; then
+        kill "$SPIN_PID" 2>/dev/null || true
+        wait "$SPIN_PID" 2>/dev/null || true
+        SPIN_PID=""
+        printf '\r\033[K' >&2
+    fi
+}
+
+stage_done() {
+    [[ -n "$STAGE_MSG" ]] || return 0
+    stage_stop
+    ((DRY_RUN)) || printf '  [%d/%d] %s: done (%ds)\n' "$STAGE_N" "$STAGE_TOTAL" "$STAGE_MSG" "$((SECONDS - STAGE_START))" >&2
+    STAGE_MSG=""
+}
+
+# stage MESSAGE [packages]
+stage() {
+    stage_done
+    STAGE_N=$((STAGE_N + 1))
+    STAGE_MSG=$1
+    STAGE_MODE=${2:-}
+    STAGE_START=$SECONDS
+    log "==> [$STAGE_N/$STAGE_TOTAL] $1"
+    if ((DRY_RUN)); then
+        printf '\n==> [%d/%d] %s\n' "$STAGE_N" "$STAGE_TOTAL" "$1" >&2
+    elif [[ -t 2 ]]; then
+        (
+            trap 'exit 0' TERM
+            set +e
+            frames='|/-\' i=0 start=$SECONDS
+            while :; do
+                cols=$(stty size 2>/dev/null </dev/tty | cut -d' ' -f2)
+                [[ "$cols" =~ ^[0-9]+$ ]] && ((cols >= 40)) || cols=80
+                t=$((SECONDS - start))
+                clock=$(printf '%d:%02d' "$((t / 60))" "$((t % 60))")
+                progress=""
+                [[ "$STAGE_MODE" == packages ]] && progress=$(packages_progress)
+                if [[ -n "$progress" ]]; then
+                    head=$(printf '  [%d/%d] %s  %s %3d%%  %s' "$STAGE_N" "$STAGE_TOTAL" "$STAGE_MSG" \
+                        "$(bar "${progress%%$'\t'*}")" "${progress%%$'\t'*}" "$clock")
+                    last=${progress#*$'\t'}
+                else
+                    head=$(printf '  [%d/%d] %s %s %s' "$STAGE_N" "$STAGE_TOTAL" "$STAGE_MSG" "${frames:i:1}" "$clock")
+                    last=$(tail -c 400 "$LOG" 2>/dev/null | tr '\r' '\n' | sed '/^[[:space:]]*$/d' | tail -n1 | tr -cd '[:print:]')
+                fi
+                room=$((cols - ${#head} - 4))
+                if ((room > 10)); then last=${last:0:room}; else last=""; fi
+                printf '\r\033[K%s  \033[2m%s\033[0m' "$head" "$last" >&2
+                i=$(((i + 1) % 4))
+                sleep 0.5
+            done
+        ) &
+        SPIN_PID=$!
+    else
+        printf '  [%d/%d] %s...\n' "$STAGE_N" "$STAGE_TOTAL" "$1" >&2
+    fi
+}
+
 # ----------------------------------------------------------------------------- preseed
 
 declare -A CONF=()
@@ -132,8 +277,9 @@ load_conf() {
         # Strip one pair of surrounding quotes; the file is parsed, never sourced.
         if [[ "$value" =~ ^\"(.*)\"$ || "$value" =~ ^\'(.*)\'$ ]]; then value=${BASH_REMATCH[1]}; fi
         case "$key" in
-            DISK | USERNAME | PASSWORD | PASSWORD_HASH | HOSTNAME | TIMEZONE | KEYMAP | ENCRYPT | \
-                LUKS_PASSWORD | DOTFILES | AUTO_ERASE | REPO | REF | SOURCE) CONF[$key]=$value ;;
+            DISK | USERNAME | PASSWORD | PASSWORD_HASH | HOSTNAME | TIMEZONE | LOCALE | KEYMAP | \
+                XKB_LAYOUT | XKB_VARIANT | XKB_MODEL | ENCRYPT | LUKS_PASSWORD | WIFI_SSID | \
+                WIFI_PASSWORD | GPU | DEV | QT | DOTFILES | AUTO_ERASE | REPO_URL) CONF[$key]=$value ;;
             *) die "$CONF_FILE: unknown key: $key" ;;
         esac
     done <"$CONF_FILE"
@@ -146,6 +292,9 @@ read_line() {
     local -n _line=$1
     IFS= read -r _line || die "input closed while waiting for an answer"
 }
+
+# gum exits 130 on Ctrl+C and 1 on Escape: both mean "get me out of here".
+gum_or_abort() { gum "$@" || die "aborted, nothing was changed"; }
 
 # ask VAR KEY PROMPT DEFAULT VALIDATOR
 #   Uses CONF[KEY] when preseeded, otherwise asks until VALIDATOR accepts the answer.
@@ -160,12 +309,54 @@ ask() {
         return
     fi
     while true; do
-        if [[ -n "$default" ]]; then printf '%s [%s]: ' "$prompt" "$default" >&2; else printf '%s: ' "$prompt" >&2; fi
-        read_line _ask_answer
-        [[ -t 0 ]] || say "$_ask_answer"
+        if ((GUM)); then
+            _ask_answer=$(gum_or_abort input --header "$prompt" --value "$default")
+        else
+            if [[ -n "$default" ]]; then printf '%s [%s]: ' "$prompt" "$default" >&2; else printf '%s: ' "$prompt" >&2; fi
+            read_line _ask_answer
+            [[ -t 0 ]] || say "$_ask_answer"
+        fi
         [[ -n "$_ask_answer" ]] || _ask_answer=$default
         if "$validator" "$_ask_answer"; then
+            ((GUM)) && say "$prompt: $_ask_answer"
             _var=$_ask_answer
+            return
+        fi
+    done
+}
+
+# pick VAR KEY PROMPT DEFAULT VALIDATOR [choose|filter]
+#   Like ask, but from the lines in OPTIONS: the value is the first word of the line
+#   picked, the rest is a description. "filter" is for long lists (type to search).
+#   Without menus it is a plain question; short lists are printed first.
+OPTIONS=()
+pick() {
+    local -n _pick=$1
+    local key=$2 prompt=$3 default=$4 validator=$5 mode=${6:-choose} _pick_answer opt first="" rest=()
+    if ((!GUM)) || [[ -n "${CONF[$key]+set}" ]]; then
+        if [[ -z "${CONF[$key]+set}" ]] && ((${#OPTIONS[@]} <= 30)); then
+            say ""
+            for opt in "${OPTIONS[@]}"; do say "  $opt"; done
+        fi
+        ask "$1" "$key" "$prompt" "$default" "$validator"
+        return
+    fi
+    # The default goes first, so Enter takes it.
+    for opt in "${OPTIONS[@]}"; do
+        if [[ -z "$first" && "${opt%%[[:space:]]*}" == "$default" ]]; then first=$opt; else rest+=("$opt"); fi
+    done
+    while true; do
+        if [[ "$mode" == filter ]]; then
+            _pick_answer=$(printf '%s\n' ${first:+"$first"} "${rest[@]}" |
+                gum_or_abort filter --header "$prompt" --placeholder "type to search" --height 12)
+        else
+            _pick_answer=$(printf '%s\n' ${first:+"$first"} "${rest[@]}" |
+                gum_or_abort choose --header "$prompt" --height 12)
+        fi
+        _pick_answer=${_pick_answer%%[[:space:]]*}
+        if "$validator" "$_pick_answer"; then
+            say "$prompt: $_pick_answer"
+            _pick=$_pick_answer
             return
         fi
     done
@@ -174,9 +365,27 @@ ask() {
 # ask_yes_no VAR KEY PROMPT DEFAULT(yes|no)
 ask_yes_no() {
     local -n _yn=$1
-    local key=$2 prompt=$3 default=$4 _yn_answer
+    local key=$2 prompt=$3 default=$4 _yn_answer rc=0
+    if ((GUM)) && [[ -z "${CONF[$key]+set}" ]]; then
+        gum confirm "$prompt" --default="$([[ $default == yes ]] && echo true || echo false)" || rc=$?
+        case "$rc" in 0) _yn=yes ;; 1) _yn=no ;; *) die "aborted, nothing was changed" ;; esac
+        say "$prompt: $_yn"
+        return
+    fi
     ask _yn_answer "$key" "$prompt (yes/no)" "$default" valid_yes_no
     case "${_yn_answer,,}" in y | yes) _yn=yes ;; *) _yn=no ;; esac
+}
+
+# read_secret VAR PROMPT: one hidden line.
+read_secret() {
+    local -n _hidden=$1
+    if ((GUM)); then
+        _hidden=$(gum_or_abort input --password --header "$2")
+    else
+        printf '%s: ' "$2" >&2
+        IFS= read -rs _hidden || die "input closed while waiting for a password"
+        printf '\n' >&2
+    fi
 }
 
 # ask_secret VAR PROMPT ALLOW_EMPTY: hidden input, asked twice.
@@ -184,17 +393,13 @@ ask_secret() {
     local -n _secret=$1
     local prompt=$2 allow_empty=${3:-no} first second
     while true; do
-        printf '%s: ' "$prompt" >&2
-        IFS= read -rs first || die "input closed while waiting for a password"
-        printf '\n' >&2
+        read_secret first "$prompt"
         if [[ -z "$first" ]]; then
             if [[ "$allow_empty" == yes ]]; then _secret=""; return; fi
             say "  It cannot be empty."
             continue
         fi
-        printf 'Repeat: ' >&2
-        IFS= read -rs second || die "input closed while waiting for a password"
-        printf '\n' >&2
+        read_secret second "Repeat"
         if [[ "$first" == "$second" ]]; then
             _secret=$first
             return
@@ -222,6 +427,14 @@ valid_timezone() {
         { say "  Unknown timezone '$1' (examples: UTC, Europe/Berlin, America/Sao_Paulo)."; return 1; }
 }
 
+valid_locale() {
+    [[ "$1" =~ ^[a-z]{2,3}_[A-Z]{2}(\.UTF-8)?(@[a-z]+)?$ ]] || { say "  Use the form en_US.UTF-8."; return 1; }
+    if [[ -r /usr/share/i18n/SUPPORTED ]] && ! grep -q "^$(locale_name "$1") UTF-8" /usr/share/i18n/SUPPORTED; then
+        say "  Unknown locale '$1' (see /usr/share/i18n/SUPPORTED)."
+        return 1
+    fi
+}
+
 valid_hostname() {
     [[ "$1" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] ||
         { say "  Use letters, digits and '-' (max 63 characters)."; return 1; }
@@ -237,8 +450,13 @@ valid_url_or_empty() {
         { say "  Enter a git URL (https://..., ssh://..., git@host:path) or leave it empty."; return 1; }
 }
 
-valid_source() { [[ "$1" == git || "$1" == local ]] || { say "  Use 'git' or 'local'."; return 1; }; }
-valid_nonempty() { [[ -n "$1" ]] || { say "  It cannot be empty."; return 1; }; }
+valid_gpu() {
+    [[ "$1" =~ ^(auto|intel|amd|nvidia|nouveau|none)$ ]] ||
+        { say "  Use auto, intel, amd, nvidia, nouveau or none."; return 1; }
+}
+
+valid_xkb() { [[ "$1" =~ ^[A-Za-z0-9_+,()-]*$ ]] || { say "  Not an XKB name."; return 1; }; }
+valid_index() { [[ "$1" =~ ^[0-9]+$ ]] && (($1 >= 1 && $1 <= ${#OPTIONS[@]})) || { say "  Pick one of the numbers."; return 1; }; }
 
 DISKS=()
 valid_disk() {
@@ -280,61 +498,271 @@ detect_microcode() {
     esac
 }
 
-# Disks that may be installed to: whole disks, not the live boot medium, not zram/loop/rom.
+# Graphics cards from sysfs (PCI class 03xx). Sets GPU_FOUND to the vendors present
+# ("intel", "amd", "nvidia", "nvidia-legacy", "vm"), without duplicates.
+# NVIDIA: the open kernel modules (nvidia-open) support Turing (GTX 16xx / RTX 20xx,
+# device ids from 0x1e00) and newer; older cards get nouveau.
+detect_gpu() {
+    local dev class vendor id found=""
+    if ((DRY_RUN)) && [[ -n "${YARCH_GPU+set}" ]]; then
+        GPU_FOUND=$YARCH_GPU
+        return
+    fi
+    for dev in /sys/bus/pci/devices/*; do
+        [[ -r $dev/class ]] || continue
+        class=$(<"$dev/class")
+        [[ "$class" == 0x03* ]] || continue
+        vendor=$(<"$dev/vendor")
+        id=$(<"$dev/device")
+        case "$vendor" in
+            0x8086) vendor=intel ;;
+            0x1002) vendor=amd ;;
+            0x10de) if ((id >= 0x1e00)); then vendor=nvidia; else vendor=nvidia-legacy; fi ;;
+            *) vendor=vm ;;
+        esac
+        [[ " $found " == *" $vendor "* ]] || found+="${found:+ }$vendor"
+    done
+    GPU_FOUND=$found
+}
+
+# gpu_plan CHOICE: sets GPU_DRIVERS (what gets installed) from the GPU answer.
+gpu_plan() {
+    local v
+    GPU_DRIVERS=()
+    case "$1" in
+        none) ;;
+        auto)
+            for v in $GPU_FOUND; do
+                case "$v" in
+                    intel | amd | nvidia) GPU_DRIVERS+=("$v") ;;
+                    nvidia-legacy) GPU_DRIVERS+=(nouveau) ;;
+                esac
+            done
+            ;;
+        *) GPU_DRIVERS=("$1") ;;
+    esac
+}
+
+gpu_packages() {
+    local d
+    printf 'mesa\n'
+    for d in "$@"; do
+        case "$d" in
+            intel) printf '%s\n' vulkan-intel intel-media-driver ;;
+            amd) printf '%s\n' vulkan-radeon ;;
+            nvidia) printf '%s\n' nvidia-open nvidia-utils libva-nvidia-driver ;;
+            nouveau) printf '%s\n' vulkan-nouveau ;;
+        esac
+    done
+}
+
+has_driver() { [[ " ${GPU_DRIVERS[*]} " == *" $1 "* ]]; }
+
+# Disks that may be installed to: whole disks of at least 16 GiB, not the live boot
+# medium, not zram/loop/rom/floppy.
 list_disks() {
-    local boot_dev="" name type
+    local boot_dev="" name type size
     boot_dev=$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null || true)
     if [[ -n "$boot_dev" ]]; then boot_dev=/dev/$(lsblk -no PKNAME "$boot_dev" 2>/dev/null | head -n1); fi
     DISKS=()
-    while read -r name type; do
+    while read -r name type size; do
         [[ "$type" == disk ]] || continue
-        [[ "$name" == /dev/zram* || "$name" == /dev/loop* ]] && continue
+        [[ "$name" == /dev/zram* || "$name" == /dev/loop* || "$name" == /dev/fd* ]] && continue
         [[ "$name" == "$boot_dev" ]] && continue
+        ((size >= 16 * 1024 * 1024 * 1024)) || continue
         DISKS+=("$name")
-    done < <(lsblk -dpno NAME,TYPE)
+    done < <(lsblk -dpbno NAME,TYPE,SIZE)
 }
 
-check_network() {
-    local i choice
-    for i in 1 2 3 4 5 6 7 8 9 10; do
-        if curl -fsS --max-time 5 -o /dev/null https://archlinux.org 2>/dev/null; then
-            say "Network: online."
+# locale_name xx_CC[.UTF-8] -> xx_CC.UTF-8
+locale_name() { printf '%s.UTF-8' "${1%.UTF-8}"; }
+
+# The UTF-8 locale that most likely fits a timezone's country; en_US.UTF-8 when unsure.
+# Only a default for the question: the user confirms or changes it.
+guess_locale() {
+    local tz=$1 cc="" lang pick=""
+    local supported=/usr/share/i18n/SUPPORTED
+    if [[ -r /usr/share/zoneinfo/zone1970.tab && -r $supported ]]; then
+        cc=$(awk -F'\t' -v tz="$tz" '$3 == tz { split($1, a, ","); print a[1]; exit }' /usr/share/zoneinfo/zone1970.tab)
+    fi
+    if [[ -n "$cc" ]]; then
+        case "$cc" in CN) lang=zh ;; UA) lang=uk ;; BE) lang=nl ;; IN | IL) lang=en ;; *) lang=${cc,,} ;; esac
+        for lang in "$lang" en; do
+            if grep -q "^${lang}_${cc}\.UTF-8 UTF-8" "$supported"; then pick=${lang}_${cc}.UTF-8; break; fi
+        done
+        [[ -n "$pick" ]] || pick=$(sed -n "s/^\([a-z][a-z]_${cc}\.UTF-8\) UTF-8.*/\1/p" "$supported" | head -n1)
+    fi
+    printf '%s' "${pick:-en_US.UTF-8}"
+}
+
+# The timezone of this network's public address; empty when it cannot be found out.
+detect_timezone() {
+    local tz="" url
+    ((!DRY_RUN && !OFFLINE)) || return 0
+    for url in https://ipinfo.io/timezone "http://ip-api.com/line?fields=timezone"; do
+        tz=$(curl -fsS --max-time 5 "$url" 2>/dev/null | head -n1 | tr -d '[:space:]' || true)
+        if [[ "$tz" =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ && -f "/usr/share/zoneinfo/$tz" ]]; then
+            printf '%s' "$tz"
             return 0
         fi
-        ((DRY_RUN)) && { warn "network is offline (ignored in dry-run)"; return 0; }
-        ((i == 1)) && say "Waiting for the network (ethernet usually comes up on its own)..."
+    done
+}
+
+# xkb_from_keymap KEYMAP: sets XKB_LAYOUT/XKB_MODEL/XKB_VARIANT for the desktop from the
+# console keymap, with systemd's own table. Unknown keymaps fall back to "us".
+xkb_from_keymap() {
+    local map=/usr/share/systemd/kbd-model-map line=""
+    XKB_LAYOUT=us XKB_MODEL="" XKB_VARIANT=""
+    [[ -r $map ]] && line=$(awk -v k="$1" '$1 == k { print $2, $3, $4; exit }' "$map")
+    if [[ -n "$line" ]]; then
+        read -r XKB_LAYOUT XKB_MODEL XKB_VARIANT <<<"$line"
+        [[ "$XKB_MODEL" == - ]] && XKB_MODEL=""
+        [[ "$XKB_VARIANT" == - ]] && XKB_VARIANT=""
+    fi
+    # The generic PC models are the default anyway; only keep a model that matters (abnt2, jp106...).
+    [[ "$XKB_MODEL" == pc10* ]] && XKB_MODEL=""
+    return 0
+}
+
+# ----------------------------------------------------------------------------- network
+
+online() { curl -fsS --max-time 5 -o /dev/null https://archlinux.org 2>/dev/null; }
+
+wait_online() {
+    local i
+    for ((i = 0; i < $1; i++)); do
+        online && return 0
         sleep 2
     done
+    return 1
+}
+
+wifi_device() {
+    local d
+    for d in /sys/class/net/*/wireless; do
+        [[ -d "$d" ]] || continue
+        d=${d%/wireless}
+        printf '%s' "${d##*/}"
+        return 0
+    done
+    return 1
+}
+
+WIFI_SSID=""
+WIFI_PSK=""
+WIFI_NAMES=()
+WIFI_SECURITY=()
+
+wifi_scan() {
+    local dev=$1 line
+    WIFI_NAMES=()
+    WIFI_SECURITY=()
+    rfkill unblock wifi 2>/dev/null || true
+    iwctl station "$dev" scan >/dev/null 2>&1 || true
+    sleep 4
+    while IFS= read -r line; do
+        [[ "$line" =~ ^[\ \>]+(.*[^\ ])\ +(psk|open|8021x|wep)\ +[*]+\ *$ ]] || continue
+        WIFI_NAMES+=("${BASH_REMATCH[1]}")
+        WIFI_SECURITY+=("${BASH_REMATCH[2]}")
+    done < <(iwctl station "$dev" get-networks 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')
+}
+
+# wifi_join DEV SSID SECURITY PASSPHRASE: connect and wait for the internet.
+wifi_join() {
+    local dev=$1 ssid=$2 security=$3 psk=$4
+    say "Connecting to '$ssid'..."
+    if [[ "$security" == open ]]; then
+        iwctl station "$dev" connect "$ssid" >/dev/null 2>&1 || return 1
+    else
+        iwctl --passphrase "$psk" station "$dev" connect "$ssid" >/dev/null 2>&1 || return 1
+    fi
+    wait_online 10 || return 1
+    WIFI_SSID=$ssid
+    WIFI_PSK=$psk
+}
+
+wifi_menu() {
+    local dev choice psk="" i
+    dev=$(wifi_device) || { say "  No Wi-Fi adapter found."; return 1; }
     while true; do
-        say ""
-        say "No network. This installer downloads packages, so it needs one."
-        say "  Wi-Fi:  iwctl station wlan0 scan; iwctl station wlan0 get-networks"
-        say "          iwctl --passphrase '<pass>' station wlan0 connect '<SSID>'"
-        say "  Check:  ip link; ip addr"
-        printf 'Press Enter to retry, s for a shell (exit it to come back), q to quit: ' >&2
-        read_line choice
-        case "$choice" in
-            s | S) bash -i </dev/tty >/dev/tty 2>&1 || true ;;
-            q | Q) die "aborted: no network" ;;
+        say "Scanning for Wi-Fi networks on $dev..."
+        wifi_scan "$dev"
+        OPTIONS=()
+        for i in "${!WIFI_NAMES[@]}"; do OPTIONS+=("$((i + 1))  ${WIFI_NAMES[i]}  (${WIFI_SECURITY[i]})"); done
+        OPTIONS+=("$((${#WIFI_NAMES[@]} + 1))  [scan again]" "$((${#WIFI_NAMES[@]} + 2))  [back]")
+        pick choice WIFI_CHOICE "Wi-Fi network" "1" valid_index
+        if ((choice == ${#WIFI_NAMES[@]} + 1)); then continue; fi
+        if ((choice == ${#WIFI_NAMES[@]} + 2)); then return 1; fi
+        i=$((choice - 1))
+        case "${WIFI_SECURITY[i]}" in
+            open) psk="" ;;
+            psk) read_secret psk "Passphrase for '${WIFI_NAMES[i]}'" ;;
+            *) say "  ${WIFI_SECURITY[i]} networks are not supported here; use a shell and iwctl."; continue ;;
         esac
-        if curl -fsS --max-time 5 -o /dev/null https://archlinux.org 2>/dev/null; then
-            say "Network: online."
+        if wifi_join "$dev" "${WIFI_NAMES[i]}" "${WIFI_SECURITY[i]}" "$psk"; then return 0; fi
+        say "  Could not connect to '${WIFI_NAMES[i]}' (wrong passphrase?)."
+    done
+}
+
+valid_net_choice() { [[ "$1" =~ ^(wifi|retry|shell|quit)$ ]] || { say "  Use wifi, retry, shell or quit."; return 1; }; }
+
+check_network() {
+    local choice dev
+    if ((OFFLINE)); then
+        say "Network: not needed, this ISO carries every package."
+        return 0
+    fi
+    if ((DRY_RUN)); then
+        online && say "Network: online." || warn "network is offline (ignored in dry-run)"
+        return 0
+    fi
+    say "Checking the network (ethernet usually comes up on its own)..."
+    if wait_online 4; then say "Network: online."; return 0; fi
+    if [[ -n "${CONF[WIFI_SSID]:-}" ]] && dev=$(wifi_device); then
+        rfkill unblock wifi 2>/dev/null || true
+        iwctl station "$dev" scan >/dev/null 2>&1 || true
+        sleep 4
+        if wifi_join "$dev" "${CONF[WIFI_SSID]}" "$([[ -n "${CONF[WIFI_PASSWORD]:-}" ]] && echo psk || echo open)" "${CONF[WIFI_PASSWORD]:-}"; then
+            say "Network: online (Wi-Fi '${CONF[WIFI_SSID]}' from $CONF_FILE)."
             return 0
         fi
+        warn "could not join Wi-Fi '${CONF[WIFI_SSID]}' from $CONF_FILE"
+    fi
+    while true; do
+        say ""
+        say "No network. The installer downloads packages, so it needs one."
+        OPTIONS=("wifi   Connect to a Wi-Fi network" "retry  Try again (cable plugged in now?)"
+            "shell  Open a shell (exit it to come back)" "quit   Leave the installer")
+        choice=""
+        if ((GUM)); then
+            pick choice NET_CHOICE "How do you want to connect?" "$(wifi_device >/dev/null && echo wifi || echo retry)" valid_net_choice
+        else
+            for dev in "${OPTIONS[@]}"; do say "  $dev"; done
+            printf 'wifi, retry, shell or quit: ' >&2
+            read_line choice
+            valid_net_choice "$choice" || continue
+        fi
+        case "$choice" in
+            wifi) wifi_menu || true ;;
+            shell) bash -i </dev/tty >/dev/tty 2>&1 || true ;;
+            quit) die "aborted: no network" ;;
+        esac
+        if online; then say "Network: online."; return 0; fi
     done
 }
 
 cleanup() {
     local rc=$?
-    if [[ -n "$TEMP_SUDOERS" ]]; then
-        run rm -f "$TEMP_SUDOERS"
-        TEMP_SUDOERS=""
-    fi
+    stage_stop
     if ((rc != 0)); then
         say ""
         if ((DESTRUCTIVE)); then
-            say "yarch-install failed (exit $rc). Nothing more will be changed."
-            ((DRY_RUN)) || say "Log: $LOG. The target may still be mounted at $TARGET for inspection."
+            say "yarch-install failed (exit $rc) during: ${STAGE_MSG:-setup}. Nothing more will be changed."
+            if ((!DRY_RUN)); then
+                say "Last lines of the log ($LOG):"
+                tail -c 3000 "$LOG" 2>/dev/null | tr '\r' '\n' | sed '/^[[:space:]]*$/d' | tail -n 15 | sed 's/^/  | /' >&2
+                say "The target may still be mounted at $TARGET for inspection."
+            fi
         else
             say "yarch-install stopped (exit $rc) before touching any disk."
         fi
@@ -344,32 +772,39 @@ trap cleanup EXIT
 
 # ----------------------------------------------------------------------------- start
 
+if ((LIST_PACKAGES)); then
+    # The union of what target_packages can ask for; iso/build.sh --offline downloads it.
+    printf '%s\n' base linux linux-firmware btrfs-progs sudo networkmanager intel-ucode amd-ucode grub \
+        yarch yarch-desktop yarch-system yarch-dev
+    gpu_packages intel amd nvidia nouveau
+    exit 0
+fi
+
 load_conf
 if ((!DRY_RUN)); then
     ((EUID == 0)) || die "run as root (on the live ISO you already are), or use --dry-run"
-    exec > >(tee -a "$LOG") 2>&1
+    : >"$LOG"
+    LOGGING=1
 fi
 
-YARCH_REPO=https://github.com/yay99857/yarch.git
-YARCH_REF=main
+# Where updates of the Yarch packages come from once the system is installed, and whether
+# that repository is signed. Written by iso/build.sh: only KEY=value lines.
+YARCH_REPO_URL=https://github.com/yay99857/yarch/releases/download/repo
+YARCH_SIGNED=no
 if [[ -r "$ISO_DEFAULTS" ]]; then
-    # Written by iso/build.sh: only YARCH_REPO= and YARCH_REF= lines.
     while IFS='=' read -r k v; do
-        case "$k" in YARCH_REPO) YARCH_REPO=$v ;; YARCH_REF) YARCH_REF=$v ;; esac
+        case "$k" in YARCH_REPO_URL) YARCH_REPO_URL=$v ;; YARCH_SIGNED) YARCH_SIGNED=$v ;; esac
     done <"$ISO_DEFAULTS"
 fi
-YARCH_REPO=${CONF[REPO]:-$YARCH_REPO}
-YARCH_REF=${CONF[REF]:-$YARCH_REF}
-DEFAULT_SOURCE=git
-[[ -f "$LOCAL_SOURCE/install/all.sh" ]] && DEFAULT_SOURCE=local
-SOURCE=${CONF[SOURCE]:-$DEFAULT_SOURCE}
-valid_source "$SOURCE" || die "invalid SOURCE: $SOURCE"
-if [[ "$SOURCE" == local && ! -f "$LOCAL_SOURCE/install/all.sh" ]]; then
-    ((DRY_RUN)) && warn "$LOCAL_SOURCE is missing (ignored in dry-run)" ||
-        die "SOURCE=local but this ISO has no embedded $LOCAL_SOURCE (build with --local)"
-fi
+YARCH_REPO_URL=${CONF[REPO_URL]:-$YARCH_REPO_URL}
+[[ "$YARCH_REPO_URL" =~ ^(https?|file)://[^[:space:]]+$ ]] || die "invalid repository URL: $YARCH_REPO_URL"
+# The ISO carries the Yarch packages (and, built with --offline, every other package too).
+EMBEDDED=0
+OFFLINE=0
+[[ -e $ISO_REPO/yarch.db ]] && EMBEDDED=1
+[[ -e $ISO_REPO/OFFLINE ]] && OFFLINE=1
 
-cat >&2 <<'EOF'
+cat >&2 <<'EOF_BANNER'
 
         /\
        /  \
@@ -379,30 +814,51 @@ cat >&2 <<'EOF'
    /    ||    \
   /_-'' || ''-_\
 
-  Yarch: Arch Linux for developers
+  Yarch installer
 
-  This installs Arch Linux + Yarch to one whole disk. That disk will be ERASED.
+  This installs Yarch to one whole disk. That disk will be ERASED.
   Press Ctrl+C at any question to abort; nothing is changed until you confirm.
-EOF
+EOF_BANNER
 ((DRY_RUN)) && say "  DRY RUN: commands are printed, nothing is executed."
 [[ -n "$CONF_FILE" ]] && say "  Preseeded answers: $CONF_FILE"
 
 step "Checking the system"
 detect_firmware
 detect_microcode
+detect_gpu
 say "Firmware: $FIRMWARE$( [[ $FIRMWARE == uefi ]] && echo ' (systemd-boot)' || echo ' (GRUB)')"
 say "CPU microcode: ${MICROCODE:-none detected}"
-check_network
+say "Graphics: ${GPU_FOUND:-none detected}"
 
 # ----------------------------------------------------------------------------- questions
 
-step "Questions"
-ask KEYMAP KEYMAP "Keyboard layout" us valid_keymap
-((DRY_RUN)) || loadkeys "$KEYMAP" || warn "could not load keymap $KEYMAP in the live system"
-ask TIMEZONE TIMEZONE "Timezone" UTC valid_timezone
-ask HOST_NAME HOSTNAME "Hostname" yarch valid_hostname
-ask USERNAME USERNAME "Username" "" valid_username
+step "Keyboard"
+mapfile -t OPTIONS < <(localectl list-keymaps 2>/dev/null || true)
+((${#OPTIONS[@]})) || OPTIONS=(us)
+pick KEYMAP KEYMAP "Keyboard layout" us valid_keymap filter
+((DRY_RUN)) || loadkeys "$KEYMAP" 2>/dev/null || warn "could not load keymap $KEYMAP in the live system"
+xkb_from_keymap "$KEYMAP"
+# The desktop layout follows the console keymap; XKB_* in yarch.conf override the mapping.
+if [[ -n "${CONF[XKB_LAYOUT]+set}" ]]; then
+    valid_xkb "${CONF[XKB_LAYOUT]}" && valid_xkb "${CONF[XKB_VARIANT]:-}" && valid_xkb "${CONF[XKB_MODEL]:-}" ||
+        die "$CONF_FILE: invalid XKB_LAYOUT, XKB_VARIANT or XKB_MODEL"
+    XKB_LAYOUT=${CONF[XKB_LAYOUT]} XKB_VARIANT=${CONF[XKB_VARIANT]:-} XKB_MODEL=${CONF[XKB_MODEL]:-}
+fi
+say "Desktop keyboard: $XKB_LAYOUT${XKB_VARIANT:+ ($XKB_VARIANT)}${XKB_MODEL:+, model $XKB_MODEL}"
 
+step "Network"
+check_network
+
+step "Disk"
+list_disks
+((${#DISKS[@]} > 0)) || die "no installable disk found (lsblk shows no whole disk of 16 GiB or more)"
+mapfile -t OPTIONS < <(lsblk -dpno NAME,SIZE,TRAN,MODEL "${DISKS[@]}" | sed 's/[[:space:]]\+/  /g')
+DEFAULT_DISK=""
+((${#DISKS[@]} == 1)) && DEFAULT_DISK=${DISKS[0]}
+pick DISK DISK "Target disk (it will be ERASED)" "$DEFAULT_DISK" valid_disk
+
+step "User"
+ask USERNAME USERNAME "Username" "" valid_username
 PASSWORD=${CONF[PASSWORD]:-}
 PASSWORD_HASH=${CONF[PASSWORD_HASH]:-}
 if [[ -n "$PASSWORD_HASH" ]]; then
@@ -414,18 +870,7 @@ else
     ask_secret PASSWORD "Password for $USERNAME"
 fi
 
-list_disks
-((${#DISKS[@]} > 0)) || die "no installable disk found (lsblk shows no whole disks)"
-if [[ -z "${CONF[DISK]+set}" ]]; then
-    say ""
-    say "Disks:"
-    lsblk -dpno NAME,SIZE,TRAN,MODEL "${DISKS[@]}" | sed 's/^/  /' >&2
-fi
-DEFAULT_DISK=""
-((${#DISKS[@]} == 1)) && DEFAULT_DISK=${DISKS[0]}
-ask DISK DISK "Target disk (full path, it will be ERASED)" "$DEFAULT_DISK" valid_disk
-
-ask_yes_no ENCRYPT ENCRYPT "Encrypt the disk with LUKS" no
+ask_yes_no ENCRYPT ENCRYPT "Encrypt the disk (LUKS)? Recommended on a laptop" yes
 LUKS_PASSWORD=""
 if [[ "$ENCRYPT" == yes ]]; then
     if [[ -n "${CONF[LUKS_PASSWORD]:-}" ]]; then
@@ -439,36 +884,68 @@ if [[ "$ENCRYPT" == yes ]]; then
     fi
 fi
 
+step "System"
+ask HOST_NAME HOSTNAME "Hostname" yarch valid_hostname
+DEFAULT_TZ=$(detect_timezone)
+mapfile -t OPTIONS < <(timedatectl list-timezones 2>/dev/null || true)
+((${#OPTIONS[@]})) || OPTIONS=(UTC)
+pick TIMEZONE TIMEZONE "Timezone" "${DEFAULT_TZ:-UTC}" valid_timezone filter
+DEFAULT_LOCALE=$(guess_locale "$TIMEZONE")
+mapfile -t OPTIONS < <(sed -n 's/^\([a-z]\{2,3\}_[A-Z]\{2\}\.UTF-8\) UTF-8.*/\1/p' /usr/share/i18n/SUPPORTED 2>/dev/null || true)
+((${#OPTIONS[@]})) || OPTIONS=(en_US.UTF-8)
+pick LOCALE LOCALE "Regional formats: dates, numbers, currency (the interface stays in English)" \
+    "$DEFAULT_LOCALE" valid_locale filter
+LOCALE=$(locale_name "$LOCALE")
+
+GPU=${CONF[GPU]:-auto}
+valid_gpu "$GPU" || die "$CONF_FILE: invalid GPU: '$GPU'"
+gpu_plan "$GPU"
+[[ " $GPU_FOUND " == *" nvidia-legacy "* && "$GPU" == auto ]] &&
+    warn "this NVIDIA card is too old for the current driver: installing nouveau instead"
+DEV=${CONF[DEV]:-yes}
+QT=${CONF[QT]:-no}
+valid_yes_no "$DEV" && valid_yes_no "$QT" || die "$CONF_FILE: DEV and QT must be yes or no"
+[[ "${DEV,,}" == y* ]] && DEV=yes || DEV=no
+[[ "${QT,,}" == y* ]] && QT=yes || QT=no
+((OFFLINE)) && [[ "$QT" == yes ]] && die "QT=yes is not available on an offline ISO"
+
+step "Dotfiles"
 ask DOTFILES DOTFILES "Personal dotfiles git URL (optional, Enter to skip)" "" valid_url_or_empty
 
 # ----------------------------------------------------------------------------- confirm
 
 if [[ "$FIRMWARE" == uefi ]]; then
-    P_ESP=$(part "$DISK" 1)
+    P_BOOT=$(part "$DISK" 1)
     P_ROOT=$(part "$DISK" 2)
-    LAYOUT="$P_ESP 1 GiB EFI system (/boot), $P_ROOT rest"
+    LAYOUT="$P_BOOT 2 GiB EFI system (/boot), $P_ROOT rest"
 else
     P_BIOSGRUB=$(part "$DISK" 1)
     P_BOOT=$(part "$DISK" 2)
     P_ROOT=$(part "$DISK" 3)
-    LAYOUT="$P_BIOSGRUB 1 MiB bios_grub, $P_BOOT 1 GiB ext4 (/boot), $P_ROOT rest"
+    LAYOUT="$P_BIOSGRUB 1 MiB bios_grub, $P_BOOT 2 GiB ext4 (/boot), $P_ROOT rest"
 fi
-[[ "$ENCRYPT" == yes ]] && LAYOUT+=" (LUKS2 -> /dev/mapper/$CRYPT_NAME, ext4 /)" || LAYOUT+=" (ext4 /)"
-if [[ "$SOURCE" == local ]]; then YARCH_FROM="embedded copy ($LOCAL_SOURCE)"; else YARCH_FROM="$YARCH_REPO @ $YARCH_REF"; fi
+[[ "$ENCRYPT" == yes ]] && LAYOUT+=" (LUKS2, btrfs)" || LAYOUT+=" (btrfs)"
+if ((OFFLINE)); then PACKAGES_FROM="this ISO (offline)"
+elif ((EMBEDDED)); then PACKAGES_FROM="Arch mirrors + the Yarch packages on this ISO"
+else PACKAGES_FROM="Arch mirrors + $YARCH_REPO_URL"
+fi
 
 cat >&2 <<EOF
 
 Summary
   Disk        $DISK  <-- EVERYTHING ON IT WILL BE ERASED
   Layout      $LAYOUT
+  Snapshots   before every update, bootable from the boot menu
   Firmware    $FIRMWARE
-  Keymap      $KEYMAP
+  Graphics    ${GPU_DRIVERS[*]:-generic (mesa)}
+  Keyboard    $KEYMAP (desktop: $XKB_LAYOUT${XKB_VARIANT:+ $XKB_VARIANT})
   Timezone    $TIMEZONE
+  Formats     $LOCALE
   Hostname    $HOST_NAME
   User        $USERNAME (wheel, sudo)
   Encryption  $ENCRYPT
   Dotfiles    ${DOTFILES:-none}
-  Yarch from  $YARCH_FROM
+  Packages    $PACKAGES_FROM
 EOF
 
 if [[ "${CONF[AUTO_ERASE]:-no}" == yes && -n "${CONF[DISK]:-}" ]]; then
@@ -476,37 +953,44 @@ if [[ "${CONF[AUTO_ERASE]:-no}" == yes && -n "${CONF[DISK]:-}" ]]; then
     say "AUTO_ERASE=yes in $CONF_FILE: erasing $DISK without asking."
 else
     say ""
-    printf 'Type ERASE to wipe %s and install, anything else aborts: ' "$DISK" >&2
-    read_line CONFIRM
+    if ((GUM)); then
+        CONFIRM=$(gum_or_abort input --header "Type ERASE to wipe $DISK and install; anything else aborts")
+    else
+        printf 'Type ERASE to wipe %s and install, anything else aborts: ' "$DISK" >&2
+        read_line CONFIRM
+    fi
     [[ "$CONFIRM" == ERASE ]] || die "aborted, nothing was changed"
 fi
 
 # =============================================================================
 # Everything below is destructive and only reachable after the confirmation.
+# No more questions from here on.
 # =============================================================================
 
 DESTRUCTIVE=1
+STAGE_TOTAL=6
 if ((!DRY_RUN)); then
     [[ -b "$DISK" ]] || die "$DISK is not a block device"
     if lsblk -nro MOUNTPOINTS "$DISK" | grep -q .; then
         die "$DISK has mounted partitions; unmount them first (lsblk $DISK)"
     fi
+    say ""
+    say "Installing. Full output: $LOG"
 fi
 
-step "Partitioning $DISK"
+stage "Preparing $DISK"
 run wipefs --all --force "$DISK"
 run sgdisk --zap-all "$DISK"
 if [[ "$ENCRYPT" == yes ]]; then ROOT_TYPE=8309; else ROOT_TYPE=8304; fi
 if [[ "$FIRMWARE" == uefi ]]; then
-    run sgdisk -n 1:0:+1G -t 1:ef00 -c 1:EFI -n "2:0:0" -t "2:$ROOT_TYPE" -c 2:root "$DISK"
+    run sgdisk -n 1:0:+2G -t 1:ef00 -c 1:EFI -n "2:0:0" -t "2:$ROOT_TYPE" -c 2:root "$DISK"
 else
-    run sgdisk -n 1:0:+1M -t 1:ef02 -c 1:bios_grub -n 2:0:+1G -t 2:8300 -c 2:boot \
+    run sgdisk -n 1:0:+1M -t 1:ef02 -c 1:bios_grub -n 2:0:+2G -t 2:8300 -c 2:boot \
         -n "3:0:0" -t "3:$ROOT_TYPE" -c 3:root "$DISK"
 fi
 run partprobe "$DISK"
 run udevadm settle
 
-step "Filesystems"
 if [[ "$ENCRYPT" == yes ]]; then
     run_secret "encryption passphrase" "$LUKS_PASSWORD" \
         cryptsetup luksFormat --type luks2 --batch-mode --key-file=- "$P_ROOT"
@@ -516,46 +1000,107 @@ if [[ "$ENCRYPT" == yes ]]; then
 else
     ROOT_DEV=$P_ROOT
 fi
-run mkfs.ext4 -F -L yarch "$ROOT_DEV"
+run mkfs.btrfs -f -L yarch "$ROOT_DEV"
 if [[ "$FIRMWARE" == uefi ]]; then
-    run mkfs.fat -F 32 -n EFI "$P_ESP"
+    run mkfs.fat -F 32 -n EFI "$P_BOOT"
 else
     run mkfs.ext4 -F -L boot "$P_BOOT"
 fi
 
-step "Mounting"
+# Subvolumes: @ is the system and the only one snapshots roll back. Home, logs and the
+# package cache are kept out of it, and the snapshots themselves live in @snapshots.
 run mount "$ROOT_DEV" "$TARGET"
+for sv in @ @home @log @pkg @snapshots; do run btrfs subvolume create "$TARGET/$sv"; done
+run umount "$TARGET"
+run mount -o "$BTRFS_OPTS,subvol=@" "$ROOT_DEV" "$TARGET"
+run mount --mkdir -o "$BTRFS_OPTS,subvol=@home" "$ROOT_DEV" "$TARGET/home"
+run mount --mkdir -o "$BTRFS_OPTS,subvol=@log" "$ROOT_DEV" "$TARGET/var/log"
+run mount --mkdir -o "$BTRFS_OPTS,subvol=@pkg" "$ROOT_DEV" "$TARGET/var/cache/pacman/pkg"
+run mount --mkdir -o "$BTRFS_OPTS,subvol=@snapshots" "$ROOT_DEV" "$TARGET/.snapshots"
 if [[ "$FIRMWARE" == uefi ]]; then
-    run mount --mkdir -o fmask=0077,dmask=0077 "$P_ESP" "$TARGET/boot"
+    run mount --mkdir -o fmask=0077,dmask=0077 "$P_BOOT" "$TARGET/boot"
 else
     run mount --mkdir "$P_BOOT" "$TARGET/boot"
 fi
 
-step "Installing the base system"
-if ((!DRY_RUN)); then
-    # pacman-init (the live keyring) may still be running right after boot.
-    systemctl is-system-running --wait >/dev/null 2>&1 || true
+stage "Installing packages" packages
+if ((!DRY_RUN && !OFFLINE)); then
+    # Wait briefly for boot jobs (time-sync, pacman-init), but never hang forever if
+    # NTP is blocked on this network; pacstrap -K builds its own target keyring anyway.
+    # Offline installs have no network and use SigLevel = Never, so skip waiting entirely.
+    timeout 20 systemctl is-system-running --wait >/dev/null 2>&1 || true
 fi
-PACKAGES=(base linux linux-firmware networkmanager sudo git)
+# The pacman configuration for the install: the live one plus the [yarch] repository,
+# from the ISO when it carries one. An offline ISO has every package in that repository.
+YARCH_SECTION_SERVER=$YARCH_REPO_URL
+if ((EMBEDDED)); then YARCH_SECTION_SERVER=file://$ISO_REPO; fi
+if ((OFFLINE)); then
+    write_file "$PACMAN_CONF" 0644 "[options]
+Architecture = auto
+SigLevel = Never
+NoProgressBar
+
+[yarch]
+Server = $YARCH_SECTION_SERVER"
+else
+    run cp /etc/pacman.conf "$PACMAN_CONF"
+    # Plain lines instead of pacman's own bars: the progress line above is drawn from them.
+    run sed -i 's/^\[options\]$/[options]\nNoProgressBar/' "$PACMAN_CONF"
+    run_append "$PACMAN_CONF" printf '\n[yarch]\nSigLevel = Optional TrustAll\nServer = %s\n' "$YARCH_SECTION_SERVER"
+fi
+
+PACKAGES=(base linux linux-firmware btrfs-progs sudo networkmanager yarch yarch-desktop yarch-system)
 [[ -n "$MICROCODE" ]] && PACKAGES+=("$MICROCODE")
 [[ "$FIRMWARE" == bios ]] && PACKAGES+=(grub)
-run pacstrap -K "$TARGET" "${PACKAGES[@]}"
-run_append "$TARGET/etc/fstab" genfstab -U "$TARGET"
+[[ "$DEV" == yes ]] && PACKAGES+=(yarch-dev)
+[[ "$QT" == yes ]] && PACKAGES+=(yarch-qt)
+[[ "$YARCH_SIGNED" == yes ]] && PACKAGES+=(yarch-keyring)
+mapfile -t -O "${#PACKAGES[@]}" PACKAGES < <(gpu_packages "${GPU_DRIVERS[@]}")
+run_tty pacstrap -C "$PACMAN_CONF" -K "$TARGET" "${PACKAGES[@]}"
 
-step "Configuring the system"
+stage "Configuring the system"
+# fstab: no subvolid (a rollback gives @ a new id) and no subvol on / (the kernel command
+# line picks it, so a snapshot booted from the menu is not fought by a remount).
+run_append "$TARGET/etc/fstab" genfstab -U "$TARGET"
+run sed -E -i -e 's/,subvolid=[0-9]+//' -e '/[[:space:]]\/[[:space:]]+btrfs/ s#,subvol=/@##' "$TARGET/etc/fstab"
+
 in_chroot ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
 in_chroot hwclock --systohc
-run sed -i 's/^#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' "$TARGET/etc/locale.gen"
+run sed -i -e 's/^#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' -e "s/^#$LOCALE UTF-8/$LOCALE UTF-8/" "$TARGET/etc/locale.gen"
 in_chroot locale-gen
-write_file "$TARGET/etc/locale.conf" 0644 "LANG=en_US.UTF-8"
-write_file "$TARGET/etc/vconsole.conf" 0644 "KEYMAP=$KEYMAP"
+LOCALE_CONF="LANG=en_US.UTF-8"
+if [[ "$LOCALE" != en_US.UTF-8 ]]; then
+    for lc in LC_TIME LC_NUMERIC LC_MONETARY LC_PAPER LC_MEASUREMENT LC_ADDRESS LC_TELEPHONE; do
+        LOCALE_CONF+=$'\n'"$lc=$LOCALE"
+    done
+fi
+write_file "$TARGET/etc/locale.conf" 0644 "$LOCALE_CONF"
+# One file for both keyboards: KEYMAP for the console, XKB* for the desktop
+# (default/hypr/yarch.lua reads them; `localectl` keeps writing them here).
+VCONSOLE="KEYMAP=$KEYMAP
+XKBLAYOUT=$XKB_LAYOUT"
+[[ -n "$XKB_MODEL" ]] && VCONSOLE+=$'\n'"XKBMODEL=$XKB_MODEL"
+[[ -n "$XKB_VARIANT" ]] && VCONSOLE+=$'\n'"XKBVARIANT=$XKB_VARIANT"
+write_file "$TARGET/etc/vconsole.conf" 0644 "$VCONSOLE"
 write_file "$TARGET/etc/hostname" 0644 "$HOST_NAME"
 write_file "$TARGET/etc/hosts" 0644 "127.0.0.1 localhost
 ::1       localhost
 127.0.1.1 $HOST_NAME"
 
-step "Creating user $USERNAME"
-in_chroot useradd -m -G wheel -s /bin/bash "$USERNAME"
+# Updates of the Yarch packages come from the online repository. If it cannot be reached
+# right now, the section is written commented out: a dead repository would make every
+# `pacman -Syu` fail.
+REPO_COMMENT=""
+if ((!DRY_RUN && !OFFLINE)) && [[ "$YARCH_REPO_URL" == http* ]] &&
+    ! curl -fsSL --max-time 15 -o /dev/null "$YARCH_REPO_URL/yarch.db" 2>/dev/null; then
+    warn "$YARCH_REPO_URL is not reachable: [yarch] is left commented out in /etc/pacman.conf"
+    REPO_COMMENT="#"
+fi
+if [[ "$YARCH_SIGNED" == yes ]]; then TARGET_SIG="Required DatabaseOptional"; else TARGET_SIG="Optional TrustAll"; fi
+run_append "$TARGET/etc/pacman.conf" printf '\n# Yarch packages (yarch, yarch-desktop, yarch-system, ...).%s\n%s[yarch]\n%sSigLevel = %s\n%sServer = %s\n' \
+    "${REPO_COMMENT:+ Uncomment once the repository is reachable.}" "$REPO_COMMENT" "$REPO_COMMENT" "$TARGET_SIG" "$REPO_COMMENT" "$YARCH_REPO_URL"
+
+in_chroot useradd -m -G wheel -s /usr/bin/fish "$USERNAME"
 if [[ -n "$PASSWORD_HASH" ]]; then
     run_secret "$USERNAME:password-hash" "$USERNAME:$PASSWORD_HASH" arch-chroot "$TARGET" chpasswd -e
 else
@@ -564,25 +1109,69 @@ fi
 in_chroot passwd -l root
 write_file "$TARGET/etc/sudoers.d/10-yarch-wheel" 0440 "%wheel ALL=(ALL:ALL) ALL"
 in_chroot visudo -cf /etc/sudoers.d/10-yarch-wheel
-in_chroot systemctl enable NetworkManager.service
 
-step "Initramfs"
+write_file "$TARGET/etc/greetd/config.toml" 0644 '[terminal]
+vt = 1
+
+[default_session]
+command = "tuigreet --time --remember --asterisks --cmd start-hyprland"
+user = "greeter"'
+in_chroot systemctl enable NetworkManager.service bluetooth.service greetd.service \
+    systemd-timesyncd.service fstrim.timer
+
+# The Wi-Fi network used for the install keeps working after the first boot.
+if [[ -n "$WIFI_SSID" ]]; then
+    NM_PROFILE="[connection]
+id=$WIFI_SSID
+type=wifi
+
+[wifi]
+mode=infrastructure
+ssid=$WIFI_SSID
+"
+    [[ -n "$WIFI_PSK" ]] && NM_PROFILE+="
+[wifi-security]
+key-mgmt=wpa-psk
+psk=$WIFI_PSK
+"
+    NM_PROFILE+="
+[ipv4]
+method=auto
+
+[ipv6]
+method=auto"
+    write_file "$TARGET/etc/NetworkManager/system-connections/${WIFI_SSID//\//_}.nmconnection" 0600 "$NM_PROFILE"
+fi
+
+# NVIDIA alone in the machine: tell VA-API and GLX which driver to use. With a second
+# (integrated) card these would break rendering on it, so they are left out.
+if has_driver nvidia && ((${#GPU_DRIVERS[@]} == 1)); then
+    run_append "$TARGET/etc/environment" printf '%s\n' "LIBVA_DRIVER_NAME=nvidia" "__GLX_VENDOR_LIBRARY_NAME=nvidia"
+fi
+
+stage "Making it bootable"
 HOOKS="base systemd autodetect microcode modconf kms keyboard sd-vconsole block"
 [[ "$ENCRYPT" == yes ]] && HOOKS+=" sd-encrypt"
 HOOKS+=" filesystems fsck"
-write_file "$TARGET/etc/mkinitcpio.conf.d/yarch.conf" 0644 "# Written by yarch-install.
+MKINITCPIO="# Written by yarch-install.
 HOOKS=($HOOKS)"
+# Load the NVIDIA modules early, so the first frame already comes from the right driver.
+has_driver nvidia && MKINITCPIO+=$'\n'"MODULES=(nvidia nvidia_modeset nvidia_uvm nvidia_drm)"
+write_file "$TARGET/etc/mkinitcpio.conf.d/yarch.conf" 0644 "$MKINITCPIO"
 in_chroot mkinitcpio -P
 
-step "Bootloader"
+# /etc/kernel/cmdline is the one place the kernel command line lives: the boot entry
+# below is written from it, and so are the entries yarch-snapshot adds for snapshots.
 if [[ "$ENCRYPT" == yes ]]; then
     capture LUKS_UUID "<UUID-of-$P_ROOT>" blkid -s UUID -o value "$P_ROOT"
-    CMDLINE="rd.luks.name=$LUKS_UUID=$CRYPT_NAME root=/dev/mapper/$CRYPT_NAME rw"
-elif [[ "$FIRMWARE" == uefi ]]; then
+    LUKS_ARG="rd.luks.name=$LUKS_UUID=$CRYPT_NAME"
+    CMDLINE="$LUKS_ARG root=/dev/mapper/$CRYPT_NAME rootflags=subvol=@ rw"
+else
     capture ROOT_UUID "<UUID-of-$P_ROOT>" blkid -s UUID -o value "$P_ROOT"
-    CMDLINE="root=UUID=$ROOT_UUID rw"
+    LUKS_ARG=""
+    CMDLINE="root=UUID=$ROOT_UUID rootflags=subvol=@ rw"
 fi
-# (BIOS without encryption: grub-mkconfig finds the root filesystem by itself.)
+write_file "$TARGET/etc/kernel/cmdline" 0644 "$CMDLINE"
 if [[ "$FIRMWARE" == uefi ]]; then
     in_chroot bootctl install
     write_file "$TARGET/boot/loader/loader.conf" 0644 "default yarch.conf
@@ -595,52 +1184,47 @@ initrd  /initramfs-linux.img
 options $CMDLINE"
 else
     in_chroot grub-install --target=i386-pc "$DISK"
-    if [[ "$ENCRYPT" == yes ]]; then
-        # /boot is a separate unencrypted partition, so GRUB itself never needs to unlock LUKS.
-        run sed -i "s|^GRUB_CMDLINE_LINUX=.*|GRUB_CMDLINE_LINUX=\"rd.luks.name=$LUKS_UUID=$CRYPT_NAME\"|" \
-            "$TARGET/etc/default/grub"
-    fi
+    # /boot is a separate unencrypted partition, so GRUB itself never needs to unlock LUKS.
+    # grub-mkconfig finds the btrfs root and its subvolume by itself.
+    run sed -i -e 's|^#\?GRUB_DISTRIBUTOR=.*|GRUB_DISTRIBUTOR="Yarch"|' \
+        -e "s|^GRUB_CMDLINE_LINUX=.*|GRUB_CMDLINE_LINUX=\"$LUKS_ARG\"|" "$TARGET/etc/default/grub"
     in_chroot grub-mkconfig -o /boot/grub/grub.cfg
+    # grub-mkconfig titles the entries "<distributor> Linux"; the system is just "Yarch".
+    run sed -i 's/Yarch Linux/Yarch/g' "$TARGET/boot/grub/grub.cfg"
 fi
 
-# ----------------------------------------------------------------------------- yarch
-
-step "Installing Yarch for $USERNAME"
+stage "Setting up the desktop for $USERNAME"
 HOME_DIR=/home/$USERNAME
-YARCH_DIR=$HOME_DIR/.local/share/yarch
-as_user mkdir -p "$HOME_DIR/.local/share"
-if [[ "$SOURCE" == local ]]; then
-    run cp -a "$LOCAL_SOURCE" "$TARGET$YARCH_DIR"
-    in_chroot chown -R "$USERNAME:$USERNAME" "$YARCH_DIR"
-else
-    as_user git clone "$YARCH_REPO" "$YARCH_DIR"
-    as_user git -C "$YARCH_DIR" checkout "$YARCH_REF"
-fi
-
-# install/all.sh calls sudo for pacman and systemctl; nobody is there to type a password,
-# so grant passwordless sudo for this step only. The EXIT trap removes it on any failure.
-TEMP_SUDOERS=$TARGET/etc/sudoers.d/99-yarch-install-temporary
-write_file "$TEMP_SUDOERS" 0440 "$USERNAME ALL=(ALL:ALL) NOPASSWD: ALL"
-USER_ENV=(env -C "$HOME_DIR" HOME="$HOME_DIR" USER="$USERNAME" YARCH_PATH="$YARCH_DIR" YARCH_IN_CHROOT=1)
+# The packages are in place, so only the per-user steps of Yarch's installer run, as the
+# user and without sudo: seed ~/.config, dotfiles, agent skills, `yarch apply`.
+# Optional apps are not an install question: they are in the Yarch menu after the first login.
+USER_ENV=(env -C "$HOME_DIR" HOME="$HOME_DIR" USER="$USERNAME" YARCH_PATH="$PROJECT" YARCH_IN_CHROOT=1 YARCH_USER_ONLY=1)
 [[ -n "$DOTFILES" ]] && USER_ENV+=(YARCH_DOTFILES="$DOTFILES")
 YARCH_OK=yes
-as_user "${USER_ENV[@]}" bash "$YARCH_DIR/install/all.sh" || YARCH_OK=no
-run rm -f "$TEMP_SUDOERS"
-TEMP_SUDOERS=""
+as_user "${USER_ENV[@]}" bash "$PROJECT/install/all.sh" || YARCH_OK=no
+# Show the welcome sheet on the first login.
+as_user "${USER_ENV[@]}" sh -c 'mkdir -p "$HOME/.local/state/yarch" && : > "$HOME/.local/state/yarch/welcome-pending"' || true
 
-# ----------------------------------------------------------------------------- finish
-
-step "Finishing"
+stage "Finishing"
+# A first snapshot, so there is always a known-good system in the boot menu.
+in_chroot yarch-snapshot create "fresh install" || warn "could not create the first snapshot"
 ((DRY_RUN)) || cp "$LOG" "$TARGET/var/log/yarch-install.log" 2>/dev/null || true
 run sync
 run umount -R "$TARGET"
 [[ "$ENCRYPT" == yes ]] && run cryptsetup close "$CRYPT_NAME"
+stage_done
 
 say ""
 if [[ "$YARCH_OK" == yes ]]; then
-    say "Done. Remove the install medium and run: reboot"
+    say "Yarch is installed. After the first login, SUPER+ALT+Space opens the Yarch menu:"
+    say "themes, optional apps and updates."
 else
-    say "The base system is installed, but the Yarch installer failed."
-    say "After reboot, log in as $USERNAME and rerun: ~/.local/share/yarch/install/all.sh"
-    say "Its log is ~/.local/state/yarch/install.log. Then: reboot"
+    say "Yarch is installed, but setting up the desktop for $USERNAME failed."
+    say "After reboot, log in on a console (Ctrl+Alt+F2) and run: bash $PROJECT/install/all.sh"
+    say "Its log is ~/.local/state/yarch/install.log."
+fi
+if ((GUM && !DRY_RUN)); then
+    if gum confirm "Remove the install medium. Reboot now?" --default=true; then systemctl reboot; fi
+else
+    say "Remove the install medium and run: reboot"
 fi
