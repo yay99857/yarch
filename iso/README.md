@@ -223,8 +223,9 @@ says so.
 
 ## Release checklist
 
-1. Tag the version; `iso/build.sh` from a clean checkout of that tag (`--signed` once the
-   repository is signed). `.github/workflows/iso.yml` does this for `v*` tags.
+1. Tag the version; `iso/build.sh --signed` from a clean checkout of that tag. Actions is
+   off while the account is locked for billing (`ci/README.md`); the `iso.yml` workflow
+   kept there builds and attaches the ISO for `v*` tags once Actions runs again.
 2. Boot it with `iso/test.sh --fresh` (UEFI, with and without encryption) and
    `iso/test.sh --bios --fresh`; log in, check that the desktop starts, run
    `sudo yarch-snapshot create test`, reboot into that snapshot from the boot menu.

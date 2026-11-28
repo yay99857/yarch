@@ -50,14 +50,16 @@ and never in `retired`.
    keeping the list sorted by `id`.
 4. Run `python3 registry/validate.py registry/registry.json` locally. Run
    `python3 registry/validate.py registry/registry.json --online --base <old copy>` to fetch
-   your commit and check it the way CI does.
+   your commit and check it the way the workflow in `ci/github-workflows/registry.yml` does.
 
 A reviewer reads the code at the pinned commit before merging. Anything that changes the
 code means a new pull request with a new SHA; the old commit stays pinned until then.
 
-## What CI checks
+## What the registry workflow checks
 
-`.github/workflows/registry.yml` runs on pull requests that touch `registry/**`:
+`ci/github-workflows/registry.yml` is kept out of `.github/workflows/` because Actions is
+off for this account (`ci/README.md`); it runs on pull requests that touch `registry/**`
+once it is moved back. Run the same commands locally:
 
 1. `validate.py --self-test`: the validator checks its own rules against known good and bad input.
 2. `validate.py registry/registry.json`: schema, required fields, formats, uniqueness, sorting,

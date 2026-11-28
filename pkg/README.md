@@ -41,12 +41,19 @@ main is an upgrade for installed systems.
 
 ## Publishing
 
-`.github/workflows/packages.yml` builds the repository on every push to main and uploads
-it to the GitHub release tagged `repo`. That release is the repository:
+The GitHub release tagged `repo` is the repository:
 
 ```ini
 [yarch]
 Server = https://github.com/yay99857/yarch/releases/download/repo
+```
+
+GitHub Actions is off while the account is locked for billing (`ci/README.md`), so it is
+built and uploaded by hand after a change that touches packages:
+
+```sh
+pkg/build.sh --native --sign 036CEC09D750C983EBB3E86DCAD55DE399854860
+gh release upload repo pkg/out/* --clobber
 ```
 
 The ISO installer writes that section into `/etc/pacman.conf` of the installed system.
@@ -55,22 +62,23 @@ section commented out, because a dead repository makes every `pacman -Syu` fail.
 
 ## Signing
 
-Unsigned is the starting point: installed systems then use `SigLevel = Optional TrustAll`
-for `[yarch]`, which means the repository is trusted as far as HTTPS and GitHub are.
-To sign it:
+Every package and the database are signed with the key
+`036CEC09D750C983EBB3E86DCAD55DE399854860`, "Yarch packages
+<yay99857@users.noreply.github.com>". Its public half is committed in `pkg/yarch-keyring/`
+(`yarch.gpg` plus the trust entry `yarch-trusted`), so `yarch-keyring` is part of every
+build and installed systems verify the repository with `SigLevel = Required
+DatabaseOptional`.
 
-1. Create a key that only signs packages, and keep its secret half out of the repository:
-   `gpg --quick-generate-key "Yarch packages <you@example.org>" ed25519 sign never`
-2. Export the public half into the keyring package and commit both files:
-   ```sh
-   gpg --export <fingerprint> > pkg/yarch-keyring/yarch.gpg
-   echo "<fingerprint>:4:" > pkg/yarch-keyring/yarch-trusted
-   ```
-3. Add the secret key as the repository secret `YARCH_GPG_KEY`
-   (`gpg --export-secret-keys --armor <fingerprint>`). The workflow then signs every
-   package and the database, and builds `yarch-keyring`.
-4. Build ISOs with `iso/build.sh --signed`: installed systems get `yarch-keyring` and
-   `SigLevel = Required DatabaseOptional`.
+The secret half never enters the repository. It lives in `~/.gnupg` of the machine that
+builds and in the repository secret `YARCH_GPG_KEY`, which `packages.yml` imports when
+Actions runs again. Build like this:
 
-Machines installed before that keep working unsigned until their `[yarch]` section is
-changed by hand: `sudo pacman -S yarch-keyring`, then set the `SigLevel` above.
+```sh
+pkg/build.sh --native --sign 036CEC09D750C983EBB3E86DCAD55DE399854860
+iso/build.sh --signed        # installed systems get yarch-keyring
+```
+
+Sign every published build: installed systems verify signatures now, so an unsigned
+upload is rejected instead of silently trusted. A machine installed before signing keeps
+`SigLevel = Optional TrustAll` until `sudo pacman -S yarch-keyring` and the `Required
+DatabaseOptional` line are applied to its `[yarch]` section by hand.
