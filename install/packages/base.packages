@@ -38,19 +38,34 @@ satty
 wl-clipboard
 cliphist
 
-# Audio: PipeWire with the Pulse shim (most apps still speak Pulse), WirePlumber
-# (wpctl volume keys), a mixer and media keys.
+# Audio: PipeWire with the Pulse shim (most apps still speak Pulse) and its ALSA bridge
+# (older apps that only know ALSA), WirePlumber (wpctl volume keys), the mixer, media
+# keys, and the UCM profiles that give laptop codecs their internal mic and headset
+# detection. The SOF firmware of recent Intel laptops is added by the ISO installer,
+# which detects that hardware.
 pipewire
 pipewire-pulse
+pipewire-alsa
 wireplumber
 pavucontrol
 playerctl
+alsa-ucm-conf
 
-# Network (nm-applet in autostart, nmtui on SUPER+N) and Bluetooth (blueman on SUPER+M).
+# Network (nm-applet in autostart, nmtui on SUPER+N, the regulatory database Wi-Fi needs
+# for its channels) and Bluetooth (blueman on SUPER+M, bluetoothctl from bluez-utils).
 networkmanager
 network-manager-applet
+wireless-regdb
 bluez
+bluez-utils
 blueman
+
+# File manager (SUPER+E), the gvfs backends that give it trash, MTP phones and network
+# shares, and udisks2 so USB sticks and other drives can be mounted from it. GTK, so it
+# follows the theme; nothing else is pulled in.
+thunar
+gvfs
+udisks2
 
 # Theming: GTK theme, icons and the fonts named in default/ and themes/ CSS
 # (IBM Plex Mono, Inter, Symbols Nerd Font and Symbols Nerd Font Mono),

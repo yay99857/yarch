@@ -35,7 +35,8 @@ yarch plugin add <name|registry-id|git-url>    enable and apply
 yarch plugin remove <name>        disable and apply
 yarch theme list | current | set <name> | next | menu
 yarch wallpaper list | next | prev | menu | set <file>
-yarch artcraft list | add <app...|all>         optional ArtCraft creative apps
+yarch apps list | add <app...> | menu        recommended apps, by category
+yarch artcraft list | add <app...|all>       optional ArtCraft creative apps
 yarch agents [--force]            Claude Code skills and MCP servers for yarch and ArtCraft
 yarch update                      update the project, run migrations, apply
 yarch dotfiles [git-url]          show, or set and apply, the personal dotfiles repository

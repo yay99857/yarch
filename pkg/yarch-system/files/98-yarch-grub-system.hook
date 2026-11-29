@@ -1,0 +1,9 @@
+[Trigger]
+Type = Package
+Operation = Upgrade
+Target = yarch-system
+
+[Action]
+Description = Keeping the GRUB menu to one Yarch entry...
+When = PostTransaction
+Exec = /usr/lib/yarch/grub-single-entry

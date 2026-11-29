@@ -1,7 +1,7 @@
 -- Your Hyprland config. The defaults (binds, rules, autostart) live in the Yarch project
 -- and update with it; this file is yours and is never overwritten.
 
--- Apps used by the default binds. Uncomment to change.
+-- Apps used by the default binds. Uncomment to change (the file manager is Thunar).
 -- yarch_user = { terminal = "ghostty", browser = "firefox", files = "dolphin" }
 
 -- The project is a checkout in ~/.local/share/yarch, or /usr/share/yarch when installed as a package.

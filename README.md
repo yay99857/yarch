@@ -16,12 +16,15 @@ that structure and drops the weight.
 
 **On a blank machine**, use the ISO ([iso/README.md](iso/README.md)). It boots into the
 installer: a handful of questions, then btrfs with a snapshot before every update (each
-one bootable from the boot menu), optional disk encryption, drivers for your graphics
-card, and the desktop ready at first login. It can erase a whole disk, install **alongside**
-Windows or another Linux (GRUB then boots both), or use partitions you choose; a disk that
-holds another system is shown as such, is never preselected, and is named one last time
-before anything is written. Yarch then updates as ordinary pacman packages from its own
-repository ([pkg/README.md](pkg/README.md)): `yarch update`.
+one bootable from the boot menu), optional disk encryption, the firmware, graphics and
+audio drivers your machine needs, and the desktop ready at first login. It can erase a
+whole disk, install **alongside** Windows or another Linux (GRUB then boots both), or use
+partitions you choose; a disk that holds another system is shown as such, is never
+preselected, and is named one last time before anything is written. The Wi-Fi you join
+during the install is still there after the first boot. GRUB shows one Yarch entry,
+Windows, the UEFI settings and, folded into a submenu, the snapshots. Yarch then updates
+as ordinary pacman packages from its own signed repository ([pkg/README.md](pkg/README.md)):
+`yarch update`.
 
 **On an existing Arch system**, to try the desktop without reinstalling, as your normal user:
 
@@ -42,9 +45,10 @@ curl -fsSL https://raw.githubusercontent.com/yay99857/yarch/main/install.sh | YA
 ```sh
 yarch theme menu            # SUPER+T; SUPER+SHIFT+T cycles
 yarch wallpaper next        # SUPER+W; SUPER+SHIFT+W opens the list
+yarch apps list             # recommended apps, by category; install from the menu
 yarch plugin list
 yarch plugin add clipboard
-yarch artcraft list         # optional creative apps; yarch artcraft add photocraft
+yarch artcraft list         # individual ArtCraft apps; yarch artcraft add photocraft
 yarch update                # update (pacman on Yarch, git pull on a checkout), migrate, re-apply
 yarch doctor                # tells you what is wrong, exits 1 if anything is
 ```
@@ -86,13 +90,23 @@ A dotfiles repository only needs to write to the user layer: the theme and plugi
 choice in `~/.config/yarch`, your own plugins and themes next to them, your monitors
 and binds in `~/.config/hypr/hyprland.lua`.
 
-## Optional: ArtCraft apps and Claude Code
+## Optional: recommended apps and Claude Code
+
+The Yarch menu (SUPER+ALT+Space, "Install apps") offers a short list of apps by category:
+creative (the ArtCraft Launcher, Blender), development (OpenCode, Visual Studio Code,
+Antigravity), communication (Discord), media (Spotify), browsers (Brave) and system
+(Docker). Nothing is installed unless it is chosen, and nothing on that list is in the
+base. `yarch apps list` prints the same catalogue and `yarch apps add <id>` installs one
+from a terminal. The catalogue is [install/apps.apps](install/apps.apps): each app names
+the source that fits it (an official package, an AUR package, or an ArtCraft release), and
+paru is bootstrapped when an AUR package is chosen and no helper exists. Nothing needs a
+separate install script.
 
 [ArtCraft](https://github.com/storytold) is a family of open-source creative apps (photo,
-vector, video, audio, documents, slides, spreadsheets, PDF, CAD and more). None of them is in
-the base and the installer does not ask about them. After the first login they are in the
-Yarch menu (SUPER+ALT+Space, "Install apps"); `yarch artcraft add <app>` does the same from a
-terminal, and `YARCH_ARTCRAFT=photocraft,vectorcraft` for `install.sh`.
+vector, video, audio, documents, slides, spreadsheets, PDF, CAD and more). The menu
+recommends only its launcher, which installs, updates and starts the individual apps;
+`yarch artcraft add <app>` installs one directly from its GitHub release, and
+`YARCH_ARTCRAFT=photocraft,vectorcraft` does the same for `install.sh`.
 
 Yarch also prepares [Claude Code](https://claude.com/claude-code): `yarch agents` writes a
 `yarch` skill (how to change this desktop) and, for the ArtCraft apps you installed, an
@@ -103,7 +117,9 @@ skill or server you already have, and it does not install Claude Code itself.
 
 The package lists are plain text in [install/packages](install/packages), with the
 reason for each group. The rule for adding to them is in the architecture document:
-a package needs a reason that applies to nearly every user.
+a package needs a reason that applies to nearly every user. The base has one file
+manager (Thunar, SUPER+E), one browser, one terminal and one editor; everything else is
+in the menu.
 
 ## Status
 

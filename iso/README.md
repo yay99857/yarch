@@ -104,8 +104,9 @@ lists. `yarch-install --plain` asks the same things as plain text.
      it (systemd's `kbd-model-map`: `br-abnt2` becomes layout `br` model `abnt2`,
      `us-acentos` becomes `us` variant `intl`).
    - **Network**: ethernet just works. Without it there is a Wi-Fi menu: pick the network,
-     type the passphrase. That network is also saved for the installed system. A shell is
-     one choice away for anything unusual (802.1X, WWAN).
+     type the passphrase. That network is saved for the installed system (also when the
+     live system was joined from a shell), password included. A shell is one choice away
+     for anything unusual (802.1X, WWAN).
    - **Disk use**: `erase`, `alongside` or `manual` (see "Dual boot" below).
    - **Disk**: from the list of whole disks, never the install medium itself. Each one
      shows what is already on it (`[Windows]`, `[Linux]`, `[removable]`), and a disk that
@@ -141,20 +142,22 @@ lists. `yarch-install --plain` asks the same things as plain text.
      `@snapshots` (/.snapshots). `/boot` has room for the kernels of the snapshots.
 5. `pacstrap`: `base linux linux-firmware btrfs-progs sudo networkmanager`, CPU microcode,
    `yarch yarch-desktop yarch-system yarch-dev`, `grub os-prober ntfs-3g efibootmgr` when
-   GRUB is the boot loader, and the graphics drivers: Intel `vulkan-intel intel-media-driver`,
-   AMD `vulkan-radeon`, NVIDIA from the GTX 16 / RTX 20 series on `nvidia-open
-   nvidia-utils libva-nvidia-driver` (with the modules in the initramfs), older NVIDIA
-   `vulkan-nouveau`. Nothing is compiled.
+   GRUB is the boot loader, the SOF audio firmware on Intel HDA laptops, and the graphics
+   drivers: Intel `vulkan-intel intel-media-driver libva-intel-driver`, AMD `vulkan-radeon
+   libva-mesa-driver`, NVIDIA from the GTX 16 / RTX 20 series on `nvidia-open nvidia-utils
+   libva-nvidia-driver` (with the modules in the initramfs), older NVIDIA `vulkan-nouveau
+   libva-mesa-driver`. Nothing is compiled.
 6. Configures: fstab, timezone, locales, `/etc/vconsole.conf` (console keymap and the
    `XKB*` keys the desktop reads), hostname, the `[yarch]` repository in
-   `/etc/pacman.conf`, the user (`wheel`, sudo, fish), root locked, greetd,
-   NetworkManager, Bluetooth, time sync and `fstrim.timer` enabled, zram swap.
+   `/etc/pacman.conf` (and its signing key, imported into the target keyring when the
+   repository is signed), the Wi-Fi profile, the user (`wheel`, sudo, fish), root locked,
+   greetd, NetworkManager, Bluetooth, time sync and `fstrim.timer` enabled, zram swap.
 7. Initramfs with the systemd hooks (`sd-vconsole`, `sd-encrypt`), `/etc/kernel/cmdline`
    (`root=... rootflags=subvol=@ rw`, plus `rd.luks.name=<uuid>=root` when encrypted) and
-   the boot loader: systemd-boot with one entry ("Yarch"), or GRUB with
-   `GRUB_DISABLE_OS_PROBER=false`, a menu timeout of 5 s and an entry for every other
-   system it finds (plus a chainload entry for Windows on the ESP when os-prober cannot
-   read a hibernated Windows).
+   the boot loader: systemd-boot with one entry ("Yarch"), or GRUB with one "Yarch" entry
+   per kernel (`GRUB_DISABLE_SUBMENU=y`, `GRUB_DISABLE_RECOVERY=true`), a menu timeout of
+   5 s, "UEFI Firmware Settings", Windows from os-prober (plus a chainload entry on the ESP
+   when os-prober cannot read a hibernated Windows) and the "Yarch snapshots" submenu.
 8. Runs the per-user steps of `install/all.sh` as the new user (`YARCH_USER_ONLY=1`: seed
    `~/.config`, dotfiles, agent skills, `yarch apply`), with no sudo involved. If this
    fails the system still boots; rerun `bash /usr/share/yarch/install/all.sh` after reboot.
@@ -301,9 +304,11 @@ install, or run `yarch dotfiles <url>` later.
 
 The installer asks nothing about optional software. After the first login,
 SUPER+ALT+Space opens the Yarch menu (`yarch menu`): themes, wallpapers, "Install apps"
-(the optional ArtCraft creative apps from `install/artcraft.apps`, installed one at a time
-with `yarch artcraft add`) and "Update". The first login also opens a welcome sheet that
-says so.
+and "Update". "Install apps" asks for a category first, then for the app: the ArtCraft
+Launcher and Blender, OpenCode, Visual Studio Code and Antigravity, Discord, Spotify,
+Brave, Docker (the catalogue is `install/apps.apps`). The individual ArtCraft apps are
+installed by the launcher, or with `yarch artcraft add <app>`. The first login also opens
+a welcome sheet that says so.
 
 ## Deliberately not supported
 
@@ -324,8 +329,13 @@ says so.
    off while the account is locked for billing (`ci/README.md`); the `iso.yml` workflow
    kept there builds and attaches the ISO for `v*` tags once Actions runs again.
 2. Boot it with `iso/test.sh --fresh` (UEFI, with and without encryption) and
-   `iso/test.sh --bios --fresh`; log in, check that the desktop starts, run
-   `sudo yarch-snapshot create test`, reboot into that snapshot from the boot menu.
+   `iso/test.sh --bios --fresh`; log in, check that the desktop starts, that SUPER+E opens
+   the file manager, and run `sudo yarch-snapshot create test`, reboot into that snapshot
+   from the boot menu. Install once joined to Wi-Fi and check that the installed system
+   reconnects on its own. In the GRUB menu, check that it lists one "Yarch" entry, Windows
+   (when there is one), "UEFI Firmware Settings" and the "Yarch snapshots" submenu, not an
+   "Advanced options" list. After first boot, `sudo pacman -Syu` must work (the [yarch]
+   signing key is already in the keyring).
    Then `iso/test.sh --dual --fresh` (UEFI): install `alongside` next to the fake Windows
    disk with GRUB, reboot into the installed system (`--dual --disk-only`) and check that
    the menu lists Windows and the snapshots.

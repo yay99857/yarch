@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Keep the GRUB menu short: one "Yarch" entry per installed kernel, plus what os-prober
+# and the firmware add (Windows, "UEFI Firmware Settings") and the "Yarch snapshots"
+# submenu that yarch-snapshot writes into /boot/grub/custom.cfg.
+#
+# grub-mkconfig's defaults put the real kernel inside an "Advanced options" submenu, with a
+# second "recovery" entry next to it, so a normal machine shows a dozen lines. Yarch asks
+# for one entry per kernel instead (GRUB_DISABLE_SUBMENU=y) without the recovery copy
+# (GRUB_DISABLE_RECOVERY=true), and renames the first entry from
+# "Yarch, with Linux linux" to just "Yarch".
+#
+# Run by yarch-system's pacman hooks and by the ISO installer. It is safe on a systemd-boot
+# machine and inside a chroot without /boot mounted: there it does nothing.
+set -euo pipefail
+
+[[ -d /etc/grub.d ]] || exit 0
+[[ -d /boot/grub ]] || exit 0
+[[ -r /etc/kernel/cmdline ]] || exit 0
+command -v grub-mkconfig >/dev/null || exit 0
+[[ -e /boot/vmlinuz-linux ]] || exit 0
+
+DEFAULTS=/etc/default/grub
+[[ -e $DEFAULTS ]] || : >"$DEFAULTS"
+
+set_grub() {
+    local key=$1 value=$2
+    if grep -q "^#\?$key=" "$DEFAULTS"; then
+        sed -i "s|^#\?$key=.*|$key=$value|" "$DEFAULTS"
+    else
+        printf '%s=%s\n' "$key" "$value" >>"$DEFAULTS"
+    fi
+}
+
+set_grub GRUB_DISABLE_SUBMENU y
+set_grub GRUB_DISABLE_RECOVERY true
+set_grub GRUB_DISABLE_OS_PROBER false
+set_grub GRUB_TIMEOUT_STYLE menu
+set_grub GRUB_TIMEOUT 5
+
+if ! grub-mkconfig -o /boot/grub/grub.cfg; then
+    echo "yarch: warning: grub-mkconfig failed; the boot menu was left as it was" >&2
+    exit 0
+fi
+
+# A kernel upgrade replaces /vmlinuz-linux, so the entry does not name a version and the
+# title can be just "Yarch". An extra kernel (linux-lts) keeps its own name.
+sed -i -E "s|^menuentry '(Yarch( Linux)?), with Linux linux'|menuentry 'Yarch'|" /boot/grub/grub.cfg
+exit 0

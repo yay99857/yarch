@@ -1,6 +1,18 @@
-post_upgrade() {
-    if usr/bin/pacman-key -l >/dev/null 2>&1; then
-        usr/bin/pacman-key --populate yarch
+# Import the [yarch] signing key into the pacman keyring. Runs inside the target while
+# pacstrap installs the package, and again on every upgrade of this package.
+populate() {
+    if [[ ! -x /usr/bin/pacman-key ]]; then
+        return 0
     fi
+    # pacstrap -K initialises the target keyring; a system without one gets it now.
+    if [[ ! -d /etc/pacman.d/gnupg ]]; then
+        /usr/bin/pacman-key --init || return 0
+    fi
+    # During a fresh install the Arch keyring may not be there yet: importing just the
+    # Yarch key still works, and the Arch keys are populated by pacstrap itself.
+    /usr/bin/pacman-key --populate archlinux 2>/dev/null || true
+    /usr/bin/pacman-key --populate yarch 2>/dev/null || true
 }
-post_install() { post_upgrade; }
+
+post_install() { populate; }
+post_upgrade() { populate; }

@@ -32,9 +32,19 @@ Progress is one line per step; full output goes to
 | `YARCH_DRY_RUN` | `0` | `1` prints what would be done and changes nothing |
 | `YARCH_SKIP_AUR` | `0` | `1` skips paru and `aur.packages` |
 | `YARCH_SKIP_DEV` | `0` | `1` skips `dev.packages` |
-| `YARCH_WITH_QT` | `0` | `1` also installs `qt.packages` (Qt theming, dolphin) |
+| `YARCH_WITH_QT` | `0` | `1` also installs `qt.packages` (Qt theming and native Wayland) |
 | `YARCH_VERBOSE` | `0` | `1` also shows step output on the terminal |
 | `YARCH_USER_ONLY` | `0` | `1` runs only the per-user steps (seed, dotfiles, agents, apply) and never calls sudo. Set by the ISO installer, which installs the packages and does the system side itself; also the way to set up a second user on a Yarch machine: `YARCH_USER_ONLY=1 bash /usr/share/yarch/install/all.sh` |
+
+## Recommended apps
+
+`apps.apps` is the catalogue behind the "Install apps" entry of the Yarch menu
+(SUPER+ALT+Space), one app per line (`category | id | name | sources | actions |
+description`). `yarch apps list` prints it and `yarch apps add <id>` installs one from a
+terminal; nothing is installed by the installer itself. A source is an official repository
+package (`repo:`), an AUR package (`aur:`, with paru bootstrapped when missing) or an
+ArtCraft release (`artcraft:`), tried in that order. The ArtCraft apps themselves are in
+`artcraft.apps`; the menu recommends only the launcher.
 
 ## Optional ArtCraft apps
 

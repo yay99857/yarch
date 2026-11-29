@@ -1,0 +1,29 @@
+# Apps Yarch recommends in its menu (SUPER+ALT+Space, "Install apps"). Nothing here is
+# installed unless it is chosen: the base stays small on purpose.
+#
+# One app per line:
+#   category | id | name | sources | actions | description
+#
+#   sources  space-separated, tried in order; the first one that works installs the app:
+#              repo:<package>[,<package>...]   official repository packages
+#              aur:<package>                   an AUR package (paru/yay, bootstrapped when missing)
+#              artcraft:<id>                   an ArtCraft GitHub release (see install/artcraft.apps)
+#   actions  comma-separated, run after the install (leave empty when there is none):
+#              service:<unit>   systemctl enable --now <unit>
+#              group:<name>     add the user to the group
+#
+# The menu first asks for a category, then for the app. `yarch apps list` prints the same
+# catalogue and `yarch apps add <id>` installs one from a terminal.
+#
+# ArtCraft: only the launcher is recommended. The launcher installs, updates and starts
+# the individual creative apps (photocraft, filmcraft, ...), which stay out of this menu.
+
+Creative    | artcraft-launcher | ArtCraft Launcher  | artcraft:artcraft-launcher           | | Install, update and start the ArtCraft creative apps
+Creative    | blender           | Blender            | repo:blender                         | | 3D modelling, animation and rendering
+Development | opencode          | OpenCode           | repo:opencode aur:opencode-bin       | | Open-source AI coding agent for the terminal
+Development | vscode            | Visual Studio Code | aur:visual-studio-code-bin repo:code | | Code editor with extensions and debugging
+Development | antigravity       | Antigravity        | aur:antigravity aur:antigravity-ide  | | Google's agent-first IDE
+Communication | discord         | Discord            | repo:discord                         | | Voice, video and text chat for communities
+Media       | spotify           | Spotify            | repo:spotify-launcher aur:spotify    | | Music streaming client
+Browsers    | brave             | Brave              | aur:brave-bin                        | | Privacy-focused Chromium browser
+System      | docker            | Docker             | repo:docker,docker-compose           | service:docker.socket,group:docker | Containers and Docker Compose

@@ -14,7 +14,7 @@ local root     = os.getenv("YARCH_PATH") or (debug.getinfo(1, "S").source:match(
                  or (home .. "/.local/share/yarch")
 local terminal = user.terminal or "ghostty"
 local browser  = user.browser or "firefox"
-local files    = user.files                       -- no file manager by default
+local files    = user.files or "thunar"          -- Thunar is in the base; override for another
 local menu     = "fuzzel --config ~/.local/state/yarch/fuzzel/fuzzel.ini" -- base + theme colours
 -- wallpaper, bars and notifications start through yarch, which merges defaults, theme and plugins
 local yarch    = root .. "/bin/yarch "
@@ -171,7 +171,7 @@ local exec = hl.dsp.exec_cmd
 bind("Return",         exec(terminal))
 bind("Space",          exec(menu))
 bind("D",              exec(menu))
-if files then bind("E", exec(files)) end
+bind("E",              exec(files))
 bind("B",              exec(browser))
 bind("Q",              hl.dsp.window.close())
 bind("F",              hl.dsp.window.fullscreen({ mode = "fullscreen" }))
@@ -182,7 +182,7 @@ bind("SHIFT + V",      hl.dsp.window.float({ action = "toggle" })) -- SUPER+V is
 bind("P",              hl.dsp.window.pseudo())
 bind("J",              hl.dsp.layout("togglesplit"))
 bind("SHIFT + N",      exec("swaync-client -t -sw"))
-bind("ALT + Space",    exec(yarch .. "menu"))  -- theme, wallpaper, optional apps, update
+bind("ALT + Space",    exec(yarch .. "menu"))  -- theme, wallpaper, apps, update
 bind("T",              exec(yarch .. "theme menu"))
 bind("SHIFT + T",      exec(yarch .. "theme next"))
 bind("W",              exec(yarch .. "wallpaper next"))

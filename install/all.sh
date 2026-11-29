@@ -61,6 +61,6 @@ Yarch is installed. What next:
   1. Reboot (or log out) and log in to Hyprland.
   2. Pick a theme:          yarch theme menu     (SUPER+T)
   3. Bring your dotfiles:   yarch dotfiles <git-url>
-  4. Creative apps:         yarch artcraft list
+  4. Recommended apps:      yarch apps list     (or SUPER+ALT+Space, "Install apps")
   Check the setup any time: yarch doctor
 EOF

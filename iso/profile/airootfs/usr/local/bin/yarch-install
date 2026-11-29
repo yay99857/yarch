@@ -191,6 +191,15 @@ capture() {
 # in_chroot CMD...: run CMD inside the target system.
 in_chroot() { run arch-chroot "$TARGET" "$@"; }
 
+# regenerate_grub: rewrite the GRUB menu through yarch-system's helper, which keeps it to
+# one entry per kernel. Falls back to plain grub-mkconfig if the target's yarch-system is
+# older than the helper (an install from a newer ISO against an old repository).
+regenerate_grub() {
+    if ! in_chroot /usr/lib/yarch/grub-single-entry; then
+        in_chroot grub-mkconfig -o /boot/grub/grub.cfg
+    fi
+}
+
 # as_user CMD...: run CMD inside the target system as the new user.
 as_user() { in_chroot runuser -u "$USERNAME" -- "$@"; }
 
@@ -608,11 +617,30 @@ gpu_packages() {
     printf 'mesa\n'
     for d in "$@"; do
         case "$d" in
-            intel) printf '%s\n' vulkan-intel intel-media-driver ;;
-            amd) printf '%s\n' vulkan-radeon ;;
+            intel) printf '%s\n' vulkan-intel intel-media-driver libva-intel-driver ;;
+            amd) printf '%s\n' vulkan-radeon libva-mesa-driver ;;
             nvidia) printf '%s\n' nvidia-open nvidia-utils libva-nvidia-driver ;;
-            nouveau) printf '%s\n' vulkan-nouveau ;;
+            nouveau) printf '%s\n' vulkan-nouveau libva-mesa-driver ;;
         esac
+    done
+}
+
+# Audio beyond the base list: recent Intel laptops run their codec through the SOF DSP,
+# which needs its firmware to have a working internal microphone and speakers.
+# Sets AUDIO_PACKAGES (the base list already brings alsa-ucm-conf and PipeWire).
+detect_audio() {
+    local dev class vendor
+    AUDIO_PACKAGES=()
+    for dev in /sys/bus/pci/devices/*; do
+        [[ -r $dev/class ]] || continue
+        class=$(<"$dev/class")
+        [[ "$class" == 0x0403* ]] || continue
+        [[ -r $dev/vendor ]] || continue
+        vendor=$(<"$dev/vendor")
+        if [[ "$vendor" == 0x8086 ]]; then
+            AUDIO_PACKAGES=(sof-firmware)
+            break
+        fi
     done
 }
 
@@ -858,6 +886,7 @@ wifi_device() {
 
 WIFI_SSID=""
 WIFI_PSK=""
+WIFI_ACTIVE_SECURITY=""
 WIFI_NAMES=()
 WIFI_SECURITY=()
 
@@ -887,6 +916,39 @@ wifi_join() {
     wait_online 10 || return 1
     WIFI_SSID=$ssid
     WIFI_PSK=$psk
+    WIFI_ACTIVE_SECURITY=$security
+}
+
+# wifi_active: remember the Wi-Fi the live system is on even when it was joined outside the
+# installer (a shell, iwctl). iwd keeps the passphrase in /var/lib/iwd/<ssid>.psk; a value
+# that looks hex-encoded (a raw key, or a passphrase stored with an encoding) is not guessed.
+wifi_active() {
+    local dev ssid f pass
+    dev=$(wifi_device) || return 1
+    rfkill unblock wifi 2>/dev/null || true
+    ssid=$(iwctl station "$dev" show 2>/dev/null |
+        sed -n 's/^[[:space:]]*Connected network[[:space:]]\{1,\}//p' | head -n1)
+    [[ -n "$ssid" && "$ssid" != "--" ]] || return 1
+    if [[ -z "$WIFI_SSID" ]]; then
+        WIFI_SSID=$ssid
+        WIFI_PSK=""
+    fi
+    [[ -n "$WIFI_PSK" ]] && return 0
+    for f in "/var/lib/iwd/$ssid.psk" "/var/lib/iwd/$ssid.open"; do
+        [[ -r "$f" ]] || continue
+        pass=$(sed -n 's/^Passphrase=//p' "$f" 2>/dev/null | head -n1)
+        if [[ "$f" == *.open ]]; then
+            WIFI_ACTIVE_SECURITY=open
+        elif [[ -n "$pass" && ! "$pass" =~ ^[0-9a-fA-F]{64,}$ ]]; then
+            WIFI_PSK=$pass
+            WIFI_ACTIVE_SECURITY=psk
+        else
+            WIFI_ACTIVE_SECURITY=psk
+        fi
+        return 0
+    done
+    WIFI_ACTIVE_SECURITY=psk
+    return 0
 }
 
 wifi_menu() {
@@ -914,6 +976,15 @@ wifi_menu() {
 
 valid_net_choice() { [[ "$1" =~ ^(wifi|retry|shell|quit)$ ]] || { say "  Use wifi, retry, shell or quit."; return 1; }; }
 
+# keyfile_value VALUE: one NetworkManager keyfile value. Backslashes are the escape
+# character there, and an unescaped semicolon would start a comment on some readers.
+keyfile_value() {
+    local v=$1
+    v=${v//\\/\\\\}
+    v=${v//;/\\;}
+    printf '%s' "$v"
+}
+
 check_network() {
     local choice dev
     if ((OFFLINE)); then
@@ -921,6 +992,14 @@ check_network() {
         return 0
     fi
     if ((DRY_RUN)); then
+        # Nothing is joined in a dry run, but a preseeded network is reported (and written
+        # to the target) exactly as a real install would.
+        if [[ -n "${CONF[WIFI_SSID]:-}" ]]; then
+            WIFI_SSID=${CONF[WIFI_SSID]}
+            WIFI_PSK=${CONF[WIFI_PASSWORD]:-}
+            WIFI_ACTIVE_SECURITY=psk
+            [[ -n "$WIFI_PSK" ]] || WIFI_ACTIVE_SECURITY=open
+        fi
         online && say "Network: online." || warn "network is offline (ignored in dry-run)"
         return 0
     fi
@@ -1333,7 +1412,8 @@ describe_layout() {
 
 if ((LIST_PACKAGES)); then
     # The union of what an install can ask for; iso/build.sh --offline downloads it.
-    printf '%s\n' base linux linux-firmware btrfs-progs sudo networkmanager intel-ucode amd-ucode \
+    printf '%s\n' base archlinux-keyring linux linux-firmware btrfs-progs sudo networkmanager \
+        intel-ucode amd-ucode alsa-ucm-conf sof-firmware \
         grub efibootmgr os-prober ntfs-3g yarch yarch-desktop yarch-system yarch-dev
     gpu_packages intel amd nvidia nouveau
     exit 0
@@ -1409,6 +1489,7 @@ step "Checking the system"
 detect_firmware
 detect_microcode
 detect_gpu
+detect_audio
 if [[ "$FIRMWARE" == uefi ]]; then
     say "Firmware: UEFI (64-bit)"
 else
@@ -1416,6 +1497,7 @@ else
 fi
 say "CPU microcode: ${MICROCODE:-none detected}"
 say "Graphics: ${GPU_FOUND:-none detected}"
+say "Audio: ${AUDIO_PACKAGES[*]:-generic}"
 
 # ----------------------------------------------------------------------------- questions
 
@@ -1565,6 +1647,7 @@ cat >&2 <<EOF
   Firmware    $FIRMWARE
   Boot loader $BOOT_TEXT
   Graphics    ${GPU_DRIVERS[*]:-generic (mesa)}
+  Audio       ${AUDIO_PACKAGES[*]:-generic (UCM + PipeWire)}
   Keyboard    $KEYMAP (desktop: $XKB_LAYOUT${XKB_VARIANT:+ $XKB_VARIANT})
   Timezone    $TIMEZONE
   Formats     $LOCALE
@@ -1741,7 +1824,8 @@ else
     run_append "$PACMAN_CONF" printf '\n[yarch]\nSigLevel = Optional TrustAll\nServer = %s\n' "$YARCH_SECTION_SERVER"
 fi
 
-PACKAGES=(base linux linux-firmware btrfs-progs sudo networkmanager yarch yarch-desktop yarch-system)
+PACKAGES=(base archlinux-keyring linux linux-firmware btrfs-progs sudo networkmanager \
+    yarch yarch-desktop yarch-system)
 [[ -n "$MICROCODE" ]] && PACKAGES+=("$MICROCODE")
 if [[ "$BOOTLOADER" == grub ]]; then
     # os-prober is what puts Windows (and another Linux) in GRUB's menu; it needs ntfs-3g
@@ -1753,7 +1837,26 @@ fi
 [[ "$QT" == yes ]] && PACKAGES+=(yarch-qt)
 [[ "$YARCH_SIGNED" == yes ]] && PACKAGES+=(yarch-keyring)
 mapfile -t -O "${#PACKAGES[@]}" PACKAGES < <(gpu_packages "${GPU_DRIVERS[@]}")
+((${#AUDIO_PACKAGES[@]})) && PACKAGES+=("${AUDIO_PACKAGES[@]}")
 run_tty pacstrap -C "$PACMAN_CONF" -K "$TARGET" "${PACKAGES[@]}"
+
+# The [yarch] repository is signed: put its key in the target keyring now. Otherwise the
+# first `pacman -Syu` fails on an unknown key, which is not something to discover later.
+KEYRING_OK=no
+if [[ "$YARCH_SIGNED" == yes ]]; then
+    in_chroot pacman-key --populate archlinux 2>/dev/null || true
+    if in_chroot pacman-key --populate yarch; then
+        in_chroot pacman-key --list-keys \
+            036CEC09D750C983EBB3E86DCAD55DE399854860 >/dev/null 2>&1 && KEYRING_OK=yes
+    fi
+    if [[ "$KEYRING_OK" == yes ]]; then
+        say "The [yarch] signing key is in the keyring of the installed system."
+    else
+        warn "could not import the [yarch] signing key into the installed system: its"
+        warn "repository is written as 'Optional TrustAll', so updates work; fix it later"
+        warn "with: sudo pacman-key --init && sudo pacman-key --populate archlinux yarch"
+    fi
+fi
 
 stage "Configuring the system"
 # fstab: no subvolid (a rollback gives @ a new id) and no subvol on / (the kernel command
@@ -1793,7 +1896,13 @@ if ((!DRY_RUN && !OFFLINE)) && [[ "$YARCH_REPO_URL" == http* ]] &&
     warn "$YARCH_REPO_URL is not reachable: [yarch] is left commented out in /etc/pacman.conf"
     REPO_COMMENT="#"
 fi
-if [[ "$YARCH_SIGNED" == yes ]]; then TARGET_SIG="Required DatabaseOptional"; else TARGET_SIG="Optional TrustAll"; fi
+# Requiring signatures only makes sense when the key is really there: a repository that
+# pacman cannot verify would fail every `pacman -Syu` with "unknown key".
+if [[ "$YARCH_SIGNED" == yes && "$KEYRING_OK" == yes ]]; then
+    TARGET_SIG="Required DatabaseOptional"
+else
+    TARGET_SIG="Optional TrustAll"
+fi
 run_append "$TARGET/etc/pacman.conf" printf '\n# Yarch packages (yarch, yarch-desktop, yarch-system, ...).%s\n%s[yarch]\n%sSigLevel = %s\n%sServer = %s\n' \
     "${REPO_COMMENT:+ Uncomment once the repository is reachable.}" "$REPO_COMMENT" "$REPO_COMMENT" "$TARGET_SIG" "$REPO_COMMENT" "$YARCH_REPO_URL"
 
@@ -1816,28 +1925,42 @@ user = "greeter"'
 in_chroot systemctl enable NetworkManager.service bluetooth.service greetd.service \
     systemd-timesyncd.service fstrim.timer
 
-# The Wi-Fi network used for the install keeps working after the first boot.
+# The Wi-Fi network used for the install keeps working after the first boot. When the
+# install medium was joined outside the installer's own menu, the live iwd is asked.
+if [[ -z "$WIFI_SSID" ]] && ((!DRY_RUN)); then
+    wifi_active || true
+fi
 if [[ -n "$WIFI_SSID" ]]; then
+    [[ -n "$WIFI_ACTIVE_SECURITY" ]] || WIFI_ACTIVE_SECURITY=psk
+    WIFI_ID=$(printf '%s' "$WIFI_SSID" | sed 's/[^A-Za-z0-9._-]/_/g')
+    [[ -n "$WIFI_ID" ]] || WIFI_ID=wifi
     NM_PROFILE="[connection]
-id=$WIFI_SSID
+id=$(keyfile_value "$WIFI_SSID")
+uuid=$(cat /proc/sys/kernel/random/uuid)
 type=wifi
+autoconnect=true
 
 [wifi]
 mode=infrastructure
-ssid=$WIFI_SSID
+ssid=$(keyfile_value "$WIFI_SSID")
 "
-    [[ -n "$WIFI_PSK" ]] && NM_PROFILE+="
+    if [[ "$WIFI_ACTIVE_SECURITY" != open ]]; then
+        NM_PROFILE+="
 [wifi-security]
 key-mgmt=wpa-psk
-psk=$WIFI_PSK
 "
+        # Without a known passphrase the profile still remembers the network: NetworkManager
+        # asks for the password on the first boot instead of forgetting it entirely.
+        [[ -n "$WIFI_PSK" ]] && NM_PROFILE+="psk=$(keyfile_value "$WIFI_PSK")
+"
+    fi
     NM_PROFILE+="
 [ipv4]
 method=auto
 
 [ipv6]
 method=auto"
-    write_file "$TARGET/etc/NetworkManager/system-connections/${WIFI_SSID//\//_}.nmconnection" 0600 "$NM_PROFILE"
+    write_file "$TARGET/etc/NetworkManager/system-connections/$WIFI_ID.nmconnection" 0600 "$NM_PROFILE"
 fi
 
 # NVIDIA alone in the machine: tell VA-API and GLX which driver to use. With a second
@@ -1900,8 +2023,12 @@ else
     run sed -i -e 's|^#\?GRUB_DISTRIBUTOR=.*|GRUB_DISTRIBUTOR="Yarch"|' \
         -e "s|^#\?GRUB_CMDLINE_LINUX=.*|GRUB_CMDLINE_LINUX=\"${LUKS_ARG:+$LUKS_ARG }rootflags=subvol=@\"|" \
         "$TARGET/etc/default/grub"
-    # A menu with a timer, and os-prober on: it is what puts Windows in the menu.
-    for kv in GRUB_TIMEOUT=5 GRUB_TIMEOUT_STYLE=menu GRUB_DISABLE_OS_PROBER=false; do
+    # A menu with a timer, os-prober on (it is what puts Windows in the menu) and one
+    # entry per kernel instead of grub-mkconfig's "Advanced options" submenu with a
+    # recovery copy beside it. The helper sets the same keys, so an install repaired later
+    # ends up with the same short menu.
+    for kv in GRUB_TIMEOUT=5 GRUB_TIMEOUT_STYLE=menu GRUB_DISABLE_OS_PROBER=false \
+        GRUB_DISABLE_SUBMENU=y GRUB_DISABLE_RECOVERY=true; do
         key=${kv%%=*}
         if grep -q "^#\?$key=" "$TARGET/etc/default/grub"; then
             run sed -i "s|^#\?$key=.*|$kv|" "$TARGET/etc/default/grub"
@@ -1913,7 +2040,7 @@ else
     if [[ -n "$LIVE_UUIDS" ]]; then
         run_append "$TARGET/etc/default/grub" printf 'GRUB_OS_PROBER_SKIP_LIST="%s"\n' "$LIVE_UUIDS"
     fi
-    in_chroot grub-mkconfig -o /boot/grub/grub.cfg
+    regenerate_grub
     # grub-mkconfig titles the entries "<distributor> Linux"; the system is just "Yarch".
     run sed -i 's/Yarch Linux/Yarch/g' "$TARGET/boot/grub/grub.cfg"
     # os-prober cannot read a hibernated Windows (Fast Startup). When it did not produce a
@@ -1933,7 +2060,7 @@ menuentry 'Windows Boot Manager' --class windows --class os {
     chainloader /EFI/Microsoft/Boot/bootmgfw.efi
 }"
         write_file "$TARGET/etc/grub.d/41_yarch_windows" 0755 "$WINDOWS_ENTRY"
-        in_chroot grub-mkconfig -o /boot/grub/grub.cfg
+        regenerate_grub
         run sed -i 's/Yarch Linux/Yarch/g' "$TARGET/boot/grub/grub.cfg"
         say "  os-prober did not find Windows; added a chainload entry for it to the menu"
     fi
@@ -1963,7 +2090,7 @@ stage_done
 say ""
 if [[ "$YARCH_OK" == yes ]]; then
     say "Yarch is installed. After the first login, SUPER+ALT+Space opens the Yarch menu:"
-    say "themes, optional apps and updates."
+    say "themes, recommended apps (by category) and updates."
 else
     say "Yarch is installed, but setting up the desktop for $USERNAME failed."
     say "After reboot, log in on a console (Ctrl+Alt+F2) and run: bash $PROJECT/install/all.sh"

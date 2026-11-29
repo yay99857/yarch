@@ -3,7 +3,8 @@
 #
 # One app per line: id | GitHub repository | description
 # The id is the command the package installs (`<id>`, and `<id>-cli` for the headless CLI
-# and MCP server). Read by `yarch artcraft` and by the ISO installer's app selection.
+# and MCP server). Read by `yarch artcraft`; the "Install apps" menu recommends only the
+# launcher (see install/apps.apps), not this list.
 # Optional by design: nothing here is in the base. See docs/ARCHITECTURE.md.
 
 artcraft-launcher | storytold/craft-launcher | Launcher: installs, updates and starts the apps below

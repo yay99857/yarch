@@ -10,7 +10,7 @@ installs from them, and an installed system updates them with `pacman -Syu` (or
 | `yarch-desktop` | meta package: `yarch` plus everything in `install/packages/base.packages` and the cursor theme |
 | `yarch-dev` | meta package: `install/packages/dev.packages` |
 | `yarch-qt` | meta package: `install/packages/qt.packages` (optional) |
-| `yarch-system` | what makes a machine Yarch: `os-release` and `issue`, `yarch-snapshot` with its pacman hook, zram swap |
+| `yarch-system` | what makes a machine Yarch: `os-release` and `issue`, `yarch-snapshot` with its pacman hook, the short GRUB menu helper, zram swap |
 | `bibata-modern-classic` | the cursor theme the defaults name, repackaged from upstream (`provides=bibata-cursor-theme`) |
 | `yarch-keyring` | the repository's signing key; only built once a key exists (below) |
 
@@ -68,6 +68,13 @@ Every package and the database are signed with the key
 (`yarch.gpg` plus the trust entry `yarch-trusted`), so `yarch-keyring` is part of every
 build and installed systems verify the repository with `SigLevel = Required
 DatabaseOptional`.
+
+`yarch-keyring`'s install script imports the key with `pacman-key --populate yarch`; the
+ISO installer calls the same thing explicitly and only writes `Required` when the key is
+really in the target keyring. Otherwise it writes `Optional TrustAll` and says so, because
+requiring a signature from a key the system does not have turns every `pacman -Syu` into
+an "unknown key" error. `yarch update` refreshes `archlinux-keyring` and re-populates the
+Yarch key before upgrading, which also repairs an install that missed the import.
 
 The secret half never enters the repository. It lives in `~/.gnupg` of the machine that
 builds and in the repository secret `YARCH_GPG_KEY`, which `packages.yml` imports when

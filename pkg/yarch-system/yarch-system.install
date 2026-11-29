@@ -1,5 +1,11 @@
-post_install() { usr/share/yarch-system/yarch-identity; }
-post_upgrade() { usr/share/yarch-system/yarch-identity; }
+post_install() {
+    usr/share/yarch-system/yarch-identity
+    # An existing GRUB menu gets the short one right away (no-op elsewhere).
+    /usr/lib/yarch/grub-single-entry 2>/dev/null || true
+}
+post_upgrade() {
+    usr/share/yarch-system/yarch-identity
+}
 post_remove() {
     echo "yarch-system removed: reinstall 'filesystem' to get Arch's os-release and issue back."
 }

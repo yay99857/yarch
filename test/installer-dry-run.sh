@@ -195,9 +195,25 @@ expect 'mount --mkdir /dev/sda2 /mnt/boot'
 expect 'efibootmgr'
 expect 'os-prober'
 expect 'GRUB_DISABLE_OS_PROBER=false'
+expect 'GRUB_DISABLE_SUBMENU=y'
+expect 'GRUB_DISABLE_RECOVERY=true'
+expect '/usr/lib/yarch/grub-single-entry'
 expect 'GRUB_CMDLINE_LINUX'
 expect 'rootflags=subvol=@'
 reject 'bootctl install'
+
+# Erase, UEFI, GRUB with a preseeded Wi-Fi: the network is written for the installed
+# system, so the first boot is online without asking for the passphrase again.
+run erase-grub-wifi uefi "$common
+MODE=erase
+DISK=/dev/sda
+BOOTLOADER=grub
+WIFI_SSID=Yarch Test
+WIFI_PASSWORD=s3cret+pass"
+expect 'NetworkManager/system-connections/Yarch_Test.nmconnection'
+expect 'ssid=Yarch Test'
+expect 'key-mgmt=wpa-psk'
+expect 'psk=s3cret+pass'
 
 # Erase, BIOS: GRUB on i386-pc with a bios_grub partition and no ESP.
 run erase-bios bios "$common
@@ -313,6 +329,6 @@ reject '/dev/sdb1'
 name=packages
 bash "$installer" --list-packages > "$work/packages.log" 2>&1 || fail "--list-packages failed"
 log=$work/packages.log
-for pkg in grub efibootmgr os-prober ntfs-3g; do expect "^$pkg$"; done
+for pkg in grub efibootmgr os-prober ntfs-3g alsa-ucm-conf sof-firmware; do expect "^$pkg$"; done
 
 printf '\ninstaller dry runs passed\n'

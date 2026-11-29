@@ -47,6 +47,8 @@ plugins/<name>/        built-in plugins (see docs/plugins.md)
 install/               installer for an existing Arch system
   packages/*.packages  plain lists, one package per line, `#` comments
   steps/               one script per step, run in order by install/all.sh
+  apps.apps            recommended apps for the "Install apps" menu, by category
+  artcraft.apps        the individual ArtCraft apps `yarch artcraft` can add
 install.sh             bootstrap: clone to $YARCH_PATH and run install/all.sh
 migrations/<unix-ts>.sh  one-off fixes for existing installs, run by `yarch migrate`
 iso/                   archiso profile overlay, build script and the live installer
@@ -121,29 +123,40 @@ What turns "Arch with the Yarch desktop" into Yarch is small and lives in two pl
   systemd-boot (UEFI, Yarch only) or GRUB (always on BIOS and for dual boot, where
   os-prober adds the other systems), and `/etc/kernel/cmdline` as the one place the
   kernel command line lives. A disk is erased, used inside its free space, or partitioned
-  by hand; only the partitions named in the summary are written.
+  by hand; only the partitions named in the summary are written. The Wi-Fi joined during
+  the install is written as a NetworkManager profile in the target.
 - **The `yarch-system` package** (`pkg/yarch-system/`) carries what must keep working
   across updates: `os-release` and `issue` (restored by a pacman hook whenever Arch's
   `filesystem` package rewrites them), `yarch-snapshot` with the hook that snapshots `@`
-  before every upgrade and adds a boot entry for it, and zram swap.
+  before every upgrade and adds a boot entry for it, the GRUB helper that keeps the menu to
+  one entry per kernel, and zram swap.
 
 Keyboard: `/etc/vconsole.conf` holds the console `KEYMAP` and the `XKB*` keys;
 `default/hypr/yarch.lua` reads the latter, so the console, the login screen and the
 desktop agree and `localectl` changes all of them.
 
-Hardware-specific packages (graphics drivers, microcode) are chosen by the installer from
-what it detects and are in no package list.
+Hardware-specific packages (graphics drivers, microcode, Intel SOF audio firmware) are
+chosen by the installer from what it detects and are in no package list.
+
+GRUB's menu is kept short by `yarch-system`: `GRUB_DISABLE_SUBMENU=y` and
+`GRUB_DISABLE_RECOVERY=true` leave one entry per kernel, renamed to just "Yarch", next to
+Windows (os-prober), "UEFI Firmware Settings" and the "Yarch snapshots" submenu. A pacman
+hook re-applies that after a grub or kernel package replaces the configuration.
 
 ## Optional apps and coding agents
 
-Two things are offered at install time and stay out of the base:
+A few things are offered in the Yarch menu and stay out of the base:
 
-- **ArtCraft apps.** `install/artcraft.apps` lists them (`id | GitHub repository |
+- **Recommended apps, by category.** `install/apps.apps` lists them (`category | id | name |
+  sources | actions | description`). `yarch apps list|add|menu` reads it; sources are tried
+  in order: an official repository package, an AUR package (paru is bootstrapped when it is
+  missing), or an ArtCraft GitHub release. The menu (SUPER+ALT+Space, "Install apps") asks
+  for a category first, then for the app. Nothing is installed unless it is chosen.
+- **ArtCraft.** Only the launcher is recommended in the menu; it installs, updates and
+  starts the individual apps. `install/artcraft.apps` lists them (`id | GitHub repository |
   description`). `yarch artcraft add <id...|all>` installs the Arch package from each app's
   latest GitHub release after checking its SHA-256 digest; `YARCH_ARTCRAFT` does the same
-  for `install.sh`. The ISO installer does not ask: on an installed system they are in
-  the Yarch menu (`yarch menu`, SUPER+ALT+Space, "Install apps"). Nothing is installed
-  unless it is chosen.
+  for `install.sh`.
 - **Claude Code integration.** `yarch agents` copies `agents/claude/skills/*/SKILL.md` to
   `~/.claude/skills/` (`yarch` always, `artcraft` only when an app is installed) and adds one
   stdio MCP server per installed app (`<id>-cli mcp`) to `mcpServers` in `~/.claude.json`
@@ -159,14 +172,15 @@ yarch doctor                     exit 1 if anything is wrong
 yarch theme list|current|set <name>|next|menu
 yarch wallpaper list|next|prev|menu|set <file>
 yarch plugin list|add <name|id|url>|remove <name>|new <name>|update [name]
-yarch update                     pacman -Syu (package) or git pull (checkout), migrate, apply
+yarch update                     refresh keyrings, pacman -Syu (package) or git pull (checkout), migrate, apply
 yarch welcome                    the key binds and commands worth knowing
 yarch migrate [--pending]        run migrations not yet marked in ~/.local/state/yarch/migrations/
 yarch migrate --seed             mark every migration done (fresh install)
 yarch hook <event>               run ~/.config/yarch/hooks/<event> if present
 yarch dotfiles [git-url]         show or set+apply the personal dotfiles repo
+yarch apps list|add <id...>|menu   recommended apps, by category
 yarch artcraft list|add <id...|all>|menu   optional ArtCraft apps from GitHub releases
-yarch menu                       theme, wallpaper, optional apps, update (SUPER+ALT+Space)
+yarch menu                       theme, wallpaper, recommended apps, update (SUPER+ALT+Space)
 yarch agents [--force]           Claude Code skills and MCP servers for yarch and ArtCraft
 yarch version
 ```
