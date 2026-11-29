@@ -1,15 +1,26 @@
 #!/usr/bin/env bash
 # yarch-install: the Yarch installer, started on tty1 of the live ISO.
 #
-# Installs Yarch to one whole disk (which is ERASED): btrfs with snapshots, optional
-# LUKS2 encryption, the Yarch packages from the repository carried on the ISO, drivers
-# for the graphics card found, and the desktop set up for the new user.
+# Installs Yarch: btrfs with snapshots, optional LUKS2 encryption, the Yarch packages from
+# the repository carried on the ISO, drivers for the graphics card found, and the desktop
+# set up for the new user.
 #
 #   yarch-install                  interactive install (run as root on the live ISO)
 #   yarch-install --dry-run        print every command instead of running it; never touches
 #                                  a disk, works as a normal user (reads lsblk and /sys only)
 #   yarch-install --plain          plain text questions instead of the menus
+#   yarch-install --detect         print the disks, the systems already on them and the free
+#                                  space, then exit; read-only, works as a normal user
 #   yarch-install --list-packages  every package any install may need (for offline ISOs)
+#
+# A disk is used in one of three ways, asked first:
+#   erase      the whole disk is wiped and Yarch gets all of it
+#   alongside  the systems already on the disk stay; Yarch goes into the free space
+#   manual     partitions are chosen: an ESP, a /boot and a root (root and /boot are formatted)
+#
+# Dual boot: GRUB (always in "alongside" and "manual", and optional with "erase" on UEFI)
+# finds the other systems and puts them in its menu. An existing EFI system partition is
+# reused and never formatted, so Windows keeps booting from it.
 #
 # Answers can be preseeded from a KEY=value file (see iso/README.md). The first of these
 # that exists is used: $YARCH_CONF, /yarch.conf, /run/archiso/bootmnt/yarch.conf.
@@ -18,11 +29,14 @@
 # Testing-only environment (honoured with --dry-run only):
 #   YARCH_FIRMWARE=uefi|bios   force the firmware mode
 #   YARCH_GPU="nvidia intel"   force the detected graphics vendors
+#   YARCH_OTHER_OS="Windows"   pretend these systems are on every disk
+#   YARCH_FREE_GIB=100         pretend every disk has this much free space
 set -euo pipefail
 
 DRY_RUN=0
 PLAIN=0
 LIST_PACKAGES=0
+DETECT=0
 TARGET=/mnt
 ISO_DEFAULTS=/etc/yarch-iso.conf
 ISO_REPO=/opt/yarch-repo
@@ -33,14 +47,35 @@ CRYPT_NAME=root
 BTRFS_OPTS=noatime,compress=zstd
 DESTRUCTIVE=0
 
+# The disk layout: filled in by the questions and by plan_layout, used by everything after
+# the confirmation. Empty means "not part of this install".
+MODE=erase                # erase | alongside | manual
+BOOTLOADER=""             # systemd-boot | grub
+P_ESP=""                  # EFI system partition (UEFI only)
+P_BOOT=""                 # separate /boot (GRUB; empty when the ESP is /boot)
+P_ROOT=""
+P_HOME=""                 # existing /home partition, kept as it is (manual only)
+ESP_AT=""                 # where the ESP is mounted: /boot or /efi (empty on BIOS)
+FORMAT_ESP=no
+NEW_ESP=no                # create an ESP in the free space (alongside)
+FREE_START=0              # first free sector used (alongside)
+FREE_END=0                # last free sector used (alongside)
+N_BIOS="" N_ESP="" N_BOOT="" N_ROOT=""   # partition numbers created (alongside)
+BIOS_START=0 BIOS_END=0 ESP_START=0 ESP_END=0 BOOT_START=0 BOOT_END=0 ROOT_START=0 ROOT_END=0
+ROOT_PART="" BOOT_PART="" HOME_PART="" ESP="" SEPARATE_HOME=no
+GRUB_DISK=""              # disk GRUB's boot sector goes to (BIOS)
+LIVE_DISK=""              # disk the live medium is on, never a candidate
+LIVE_UUIDS=""             # UUIDs of its partitions, kept out of os-prober
+
 usage() {
-    sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
+    awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
 }
 
 for arg in "$@"; do
     case "$arg" in
         --dry-run) DRY_RUN=1 ;;
         --plain) PLAIN=1 ;;
+        --detect) DETECT=1 ;;
         --list-packages) LIST_PACKAGES=1 ;;
         -h | --help) usage; exit 0 ;;
         *) echo "yarch-install: unknown argument: $arg" >&2; usage >&2; exit 2 ;;
@@ -89,6 +124,17 @@ run_tty() {
         show_cmd "$@" >>"$LOG"
         script -qefc "$(printf '%q ' "$@")" /dev/null >>"$LOG" 2>&1 </dev/null
     fi
+}
+
+# run_try CMD...: like run, but a failure is returned instead of ending the install (the
+# caller decides what a failure means, e.g. GRUB without writable NVRAM variables).
+run_try() {
+    if ((DRY_RUN)); then
+        show_cmd "$@"
+        return 0
+    fi
+    show_cmd "$@" >>"$LOG"
+    "$@" >>"$LOG" 2>&1 </dev/null
 }
 
 # run_secret LABEL SECRET CMD...: feed SECRET on stdin to CMD; the secret is never printed.
@@ -277,7 +323,8 @@ load_conf() {
         # Strip one pair of surrounding quotes; the file is parsed, never sourced.
         if [[ "$value" =~ ^\"(.*)\"$ || "$value" =~ ^\'(.*)\'$ ]]; then value=${BASH_REMATCH[1]}; fi
         case "$key" in
-            DISK | USERNAME | PASSWORD | PASSWORD_HASH | HOSTNAME | TIMEZONE | LOCALE | KEYMAP | \
+            DISK | MODE | BOOTLOADER | ESP | ROOT_PART | BOOT_PART | HOME_PART | \
+                USERNAME | PASSWORD | PASSWORD_HASH | HOSTNAME | TIMEZONE | LOCALE | KEYMAP | \
                 XKB_LAYOUT | XKB_VARIANT | XKB_MODEL | ENCRYPT | LUKS_PASSWORD | WIFI_SSID | \
                 WIFI_PASSWORD | GPU | DEV | QT | DOTFILES | AUTO_ERASE | REPO_URL) CONF[$key]=$value ;;
             *) die "$CONF_FILE: unknown key: $key" ;;
@@ -466,6 +513,19 @@ valid_disk() {
     return 1
 }
 
+# Any answer that has to be one of the lines in OPTIONS (a partition, an ESP, a mode).
+valid_option() {
+    local o
+    for o in "${OPTIONS[@]}"; do [[ "${o%%[[:space:]]*}" == "$1" ]] && return 0; done
+    say "  Not one of the listed choices: '$1'."
+    return 1
+}
+
+valid_mode() { [[ "$1" =~ ^(erase|alongside|manual)$ ]] || { say "  Use erase, alongside or manual."; return 1; }; }
+valid_bootloader() {
+    [[ "$1" =~ ^(systemd-boot|grub)$ ]] || { say "  Use systemd-boot or grub."; return 1; }
+}
+
 # ----------------------------------------------------------------------------- helpers
 
 # part DISK N: path of partition N (sda -> sda1, nvme0n1 -> nvme0n1p1).
@@ -558,12 +618,152 @@ gpu_packages() {
 
 has_driver() { [[ " ${GPU_DRIVERS[*]} " == *" $1 "* ]]; }
 
+# Partition type GUIDs: locale-independent names for what a partition holds (the printed
+# names that lsblk and parted give are translated).
+GUID_ESP=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
+GUID_MS_DATA=ebd0a0a2-b9e5-4433-87c0-68b6b72699c7
+GUID_MS_RESERVED=e3c9e316-0b5c-4db8-817d-f92df00215ae
+GUID_MS_RECOVERY=de94bba4-06d1-4d40-a16a-bfd50179d6ac
+GUID_LINUX=0fc63daf-8483-4772-8e79-3d69d8477de4
+
+# props LINE KEY: the value of KEY in one `lsblk -P` line (KEY="value" ...). Values may
+# contain spaces and '=', so the quotes are what delimits them. Always succeeds.
+props() {
+    local key=$2 value=""
+    [[ "$1" =~ (^|[[:space:]])"$key"=\"([^\"]*)\" ]] && value=${BASH_REMATCH[2]}
+    printf '%s' "$value"
+}
+
+# parts_of DISK: the partitions of DISK, oldest number first, as tab-separated
+# "name fstype label size parttype-guid partlabel" (name without /dev).
+parts_of() {
+    local line name type fstype label size ptype plabel
+    while IFS= read -r line; do
+        [[ "$(props "$line" TYPE)" == part ]] || continue
+        name=$(props "$line" NAME)
+        fstype=$(props "$line" FSTYPE)
+        label=$(props "$line" LABEL)
+        size=$(props "$line" SIZE)
+        ptype=$(props "$line" PARTTYPE)
+        plabel=$(props "$line" PARTLABEL)
+        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$fstype" "$label" "$size" "$ptype" "$plabel"
+    done < <(lsblk -Pno NAME,TYPE,FSTYPE,LABEL,SIZE,PARTTYPE,PARTLABEL "$1" 2>/dev/null || true)
+}
+
+# system_of FSTYPE PARTTYPE: what a partition holds, in one word, for the warnings. Empty
+# when it is nothing this installer can name. A guess: it decides what to warn about.
+system_of() {
+    case "$1" in
+        ntfs | ntfs3) printf 'Windows' ;;
+        vfat | fat32) [[ "$2" == "$GUID_ESP" ]] && printf 'EFI' ;;
+        ext4 | xfs | btrfs) printf 'Linux' ;;
+        swap) printf 'swap' ;;
+        *) case "$2" in
+               "$GUID_MS_DATA" | "$GUID_MS_RESERVED" | "$GUID_MS_RECOVERY") printf 'Windows' ;;
+               "$GUID_LINUX") printf 'Linux' ;;
+           esac ;;
+    esac
+    return 0
+}
+
+# windows_files_on_esp DEV: does the ESP carry Windows' boot loader? Only asked when
+# running as root (it mounts the partition read-only) and never in a dry run.
+windows_files_on_esp() {
+    local dev=$1 mnt rc=1
+    ((EUID == 0 && !DRY_RUN)) || return 1
+    mnt=$(mktemp -d /run/yarch-probe.XXXXXX) || return 1
+    if mount -o ro,umask=077 "$dev" "$mnt" 2>/dev/null; then
+        [[ -e $mnt/EFI/Microsoft/Boot/bootmgfw.efi ]] && rc=0
+        umount "$mnt" 2>/dev/null || true
+    fi
+    rmdir "$mnt" 2>/dev/null || true
+    return $rc
+}
+
+# esp_of_disk DISK: the first EFI system partition on DISK, if there is one.
+esp_of_disk() {
+    local name fstype label size ptype plabel
+    while IFS=$'\t' read -r name fstype label size ptype plabel; do
+        [[ "$ptype" == "$GUID_ESP" ]] && { printf '/dev/%s' "$name"; return 0; }
+    done < <(parts_of "$1")
+    return 1
+}
+
+# disk_os DISK: the systems already on DISK ("Windows", "Linux", "EFI", "swap"), space
+# separated and without repeats; empty when the disk is blank. This is what the warnings
+# and the "ERASE?" question are based on, so it is deliberately generous.
+disk_os() {
+    local disk=$1 name fstype label size ptype plabel word found="" esp
+    if ((DRY_RUN)) && [[ -n "${YARCH_OTHER_OS+set}" ]]; then printf '%s' "$YARCH_OTHER_OS"; return 0; fi
+    while IFS=$'\t' read -r name fstype label size ptype plabel; do
+        word=$(system_of "$fstype" "$ptype")
+        [[ -n "$word" ]] || continue
+        [[ " $found " == *" $word "* ]] || found+="${found:+ }$word"
+    done < <(parts_of "$disk")
+    if [[ "$found" != *Windows* ]] && esp=$(esp_of_disk "$disk") && windows_files_on_esp "$esp"; then
+        found+="${found:+ }Windows"
+    fi
+    printf '%s' "$found"
+}
+
+# free_regions DISK: the unallocated space on DISK, one "START END GIB" line per region
+# (sectors, the unit sgdisk and parted both count in). Empty when the disk is full.
+free_regions() {
+    local sec
+    if ((DRY_RUN)) && [[ "${YARCH_FREE_GIB:-}" =~ ^[0-9]+$ ]]; then
+        printf '2097152 %s %s\n' "$((2097152 + YARCH_FREE_GIB * 2097152 - 1))" "$YARCH_FREE_GIB"
+        return 0
+    fi
+    sec=$(lsblk -dno LOG-SEC "$1" 2>/dev/null || true)
+    [[ "$sec" =~ ^[0-9]+$ ]] || sec=512
+    parted -sm "$1" unit s print free 2>/dev/null |
+        awk -F: -v sec="$sec" '$5 ~ /^free/ {
+            gsub(/s/, "", $2); gsub(/s/, "", $3); gsub(/s/, "", $4)
+            printf "%s %s %.1f\n", $2, $3, $4 * sec / 1073741824
+        }'
+}
+
+# largest_free DISK: the biggest free region, "START END GIB". Empty when the disk is full.
+largest_free() { free_regions "$1" | sort -k3 -g | tail -n1; }
+
+# next_part_number DISK: the number a new partition on DISK gets.
+next_part_number() {
+    local name fstype label size ptype plabel n max=0
+    while IFS=$'\t' read -r name fstype label size ptype plabel; do
+        n=${name##*[!0-9]}
+        [[ "$n" =~ ^[0-9]+$ ]] || continue
+        ((n > max)) && max=$n
+    done < <(parts_of "$1")
+    printf '%s' "$((max + 1))"
+}
+
+dev_gib() {
+    local bytes=0
+    bytes=$(lsblk -bno SIZE "$1" 2>/dev/null || true)
+    [[ "$bytes" =~ ^[0-9]+$ ]] || bytes=0
+    printf '%s' "$((bytes / 1073741824))"
+}
+
+# wait_for_dev DEV: partitioning is asynchronous; the device node may come a moment later.
+wait_for_dev() {
+    local i
+    ((DRY_RUN)) && return 0
+    for ((i = 0; i < 50; i++)); do [[ -b "$1" ]] && return 0; sleep 0.1; done
+    die "$1 did not appear after partitioning (partprobe or udev problem)"
+}
+
 # Disks that may be installed to: whole disks of at least 16 GiB, not the live boot
 # medium, not zram/loop/rom/floppy.
 list_disks() {
-    local boot_dev="" name type size
+    local boot_dev="" live="" name type size line
     boot_dev=$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null || true)
-    if [[ -n "$boot_dev" ]]; then boot_dev=/dev/$(lsblk -no PKNAME "$boot_dev" 2>/dev/null | head -n1); fi
+    if [[ -n "$boot_dev" ]]; then
+        live=$(lsblk -no PKNAME "$boot_dev" 2>/dev/null | head -n1)
+        # A loop device has no parent disk: then nothing can be excluded by name.
+        if [[ -n "$live" ]]; then boot_dev=/dev/$live; else boot_dev=""; fi
+    fi
+    LIVE_DISK=$boot_dev
+    LIVE_UUIDS=""
     DISKS=()
     while read -r name type size; do
         [[ "$type" == disk ]] || continue
@@ -572,6 +772,14 @@ list_disks() {
         ((size >= 16 * 1024 * 1024 * 1024)) || continue
         DISKS+=("$name")
     done < <(lsblk -dpbno NAME,TYPE,SIZE)
+    # The live medium's own partitions must not turn into "other system" boot entries.
+    if [[ -n "$LIVE_DISK" ]]; then
+        while read -r line; do
+            [[ -n "$line" ]] || continue
+            LIVE_UUIDS+="${LIVE_UUIDS:+ }$line"
+        done < <(lsblk -Pno NAME,UUID "$LIVE_DISK" 2>/dev/null |
+            sed -n 's/.*NAME="\([^"]*\)".*UUID="\([^"]*\)".*/\2@\/dev\/\1/p' | grep -v '^@')
+    fi
 }
 
 # locale_name xx_CC[.UTF-8] -> xx_CC.UTF-8
@@ -770,13 +978,387 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# ----------------------------------------------------------------------------- the disk
+
+# The questions about disks, and the plan they produce. plan_layout only reads (lsblk,
+# parted): the summary prints the plan, and nothing is written before the confirmation.
+
+MIN_ROOT_GIB=20
+BOOT_GIB=2
+
+# disk_choices: one picker line per disk: device, size, bus, model and, in brackets, what
+# the disk already holds (or that it is removable). pick() takes the first word.
+disk_choices() {
+    local d info os rm hint
+    for d in "${DISKS[@]}"; do
+        info=$(lsblk -dpno SIZE,TRAN,MODEL "$d" 2>/dev/null | sed 's/[[:space:]]\{1,\}/  /g')
+        os=$(disk_os "$d")
+        rm=$(lsblk -dno RM "$d" 2>/dev/null || true)
+        hint=""
+        [[ "$rm" == 1 ]] && hint=removable
+        [[ -n "$os" ]] && hint+="${hint:+, }$os"
+        printf '%s  %s%s\n' "$d" "$info" "${hint:+  [$hint]}"
+    done
+}
+
+# esp_choices: the EFI system partitions of every installable disk, ready to boot from or
+# still empty. An ESP that already holds a filesystem is shared with the systems on the
+# machine and is never formatted; an empty one is.
+esp_choices() {
+    local disk name fstype label size ptype plabel what
+    for disk in "${DISKS[@]}"; do
+        while IFS=$'\t' read -r name fstype label size ptype plabel; do
+            [[ "$ptype" == "$GUID_ESP" ]] || continue
+            [[ -z "$fstype" || "$fstype" == vfat ]] || continue
+            what="EFI system"
+            [[ -z "$fstype" ]] && what="EFI system, empty (formatted FAT32)"
+            printf '/dev/%s  %s  %s%s\n' "$name" "$size" "$what" "${label:+ ($label)}"
+        done < <(parts_of "$disk")
+    done
+}
+
+# set_esp_format DEV: an ESP that already holds a filesystem belongs to the systems on the
+# machine and is used as it is; one with no filesystem at all is formatted.
+set_esp_format() {
+    local dev=$1 fstype
+    [[ -n "$dev" ]] || return 0
+    fstype=$(lsblk -no FSTYPE "$dev" 2>/dev/null | head -n1)
+    if [[ -z "$fstype" ]]; then
+        FORMAT_ESP=yes
+        say "  $dev has no filesystem yet: it is formatted as FAT32."
+    else
+        FORMAT_ESP=no
+    fi
+}
+
+# part_choices KIND [EXCLUDE...]: picker lines for the partitions that may become KIND
+# (root, boot or home). EXCLUDE are devices already taken by another answer.
+part_choices() {
+    local kind=$1
+    shift
+    local exclude=" $* " disk name fstype label size ptype plabel gib
+    for disk in "${DISKS[@]}"; do
+        while IFS=$'\t' read -r name fstype label size ptype plabel; do
+            [[ -n "$name" ]] || continue
+            [[ "$exclude" == *" /dev/$name "* ]] && continue
+            [[ "$ptype" == "$GUID_ESP" ]] && continue
+            # An encrypted partition would have to be opened first: not a question here.
+            [[ "$fstype" == crypto_LUKS ]] && continue
+            gib=$(dev_gib "/dev/$name")
+            case "$kind" in
+                root) ((gib >= MIN_ROOT_GIB)) || continue ;;
+                boot) ((gib >= 1)) || continue ;;
+                home) ((gib >= 5)) || continue ;;
+            esac
+            printf '/dev/%s  %s  %s%s\n' "$name" "$size" "${fstype:-unformatted}" "${label:+ ($label)}"
+        done < <(parts_of "$disk")
+    done
+}
+
+# disk_of DEV: the whole disk DEV is on.
+disk_of() {
+    local d
+    d=$(lsblk -no PKNAME "$1" 2>/dev/null | head -n1)
+    [[ -n "$d" ]] && printf '/dev/%s' "$d"
+}
+
+BIOS_BOOT_GUID=21686148-6449-6e6f-744e-656564454649
+# GRUB's i386-pc image needs somewhere of its own: the MBR on a msdos label, or a 1 MiB
+# "BIOS boot" partition on a GPT one. Catch it here, before anything is written.
+check_bios_grub() {
+    local disk=$1 label name fstype size ptype plabel found=no
+    label=$(lsblk -dno PTTYPE "$disk" 2>/dev/null || true)
+    [[ "$label" == gpt ]] || return 0
+    while IFS=$'\t' read -r name fstype _ size ptype plabel; do
+        [[ "$ptype" == "$BIOS_BOOT_GUID" ]] && found=yes
+    done < <(parts_of "$disk")
+    [[ "$found" == yes ]] || die "$disk has a GPT and no 1 MiB 'BIOS boot' partition, so GRUB's boot sector cannot be installed there. Create one (sgdisk -n 0:0:+1M -t 0:ef02 $disk), or boot the ISO in UEFI mode. Nothing was changed."
+}
+
+ask_erase_disk() {
+    local d default="" clean=() os
+    mapfile -t OPTIONS < <(disk_choices)
+    if ((${#DISKS[@]} == 1)); then
+        default=${DISKS[0]}
+    else
+        # Never preselect a disk that holds another system or that is removable: the point
+        # of not preselecting is that a wrong Enter cannot delete Windows.
+        for d in "${DISKS[@]}"; do
+            [[ -n "$(disk_os "$d")" ]] && continue
+            [[ "$(lsblk -dno RM "$d" 2>/dev/null || true)" == 1 ]] && continue
+            clean+=("$d")
+        done
+        ((${#clean[@]} == 1)) && default=${clean[0]}
+    fi
+    pick DISK DISK "Disk to erase (everything on it is lost)" "$default" valid_disk
+    os=$(disk_os "$DISK")
+    [[ -z "$os" ]] || warn "$DISK already holds: $os. Choosing erase deletes it."
+}
+
+ask_alongside_disk() {
+    local d free_line gib g need os default_esp on_disk have_esp=no extra=""
+    need=$((MIN_ROOT_GIB + BOOT_GIB))
+    # With no ESP anywhere, 1 GiB of the free space goes to a new one; ask for it up front.
+    if [[ "$FIRMWARE" == uefi ]] && [[ -n "$(esp_choices)" ]]; then have_esp=yes; fi
+    if [[ "$FIRMWARE" == uefi && "$have_esp" == no ]]; then
+        need=$((need + 1))
+        extra=", and 1 GiB for the new EFI system partition"
+    fi
+    OPTIONS=()
+    for d in "${DISKS[@]}"; do
+        free_line=$(largest_free "$d")
+        gib=${free_line##* }
+        [[ "$gib" =~ ^[0-9]+([.][0-9]+)?$ ]] || gib=0
+        OPTIONS+=("$d  $(lsblk -dno SIZE "$d" 2>/dev/null || true)  ${gib} GiB free")
+    done
+    pick DISK DISK "Disk to install into, inside its free space (nothing already on it is touched)" "" valid_disk
+    free_line=$(largest_free "$DISK")
+    gib=${free_line##* }
+    [[ "$gib" =~ ^[0-9]+([.][0-9]+)?$ ]] || gib=0
+    g=${gib%.*}
+    if ((g < need)); then
+        say ""
+        say "$DISK has ${gib} GiB of free space; Yarch needs ${need} GiB: ${BOOT_GIB} GiB for"
+        say "/boot, at least ${MIN_ROOT_GIB} GiB for the system${extra}."
+        say "Shrink a partition first and start the installer again: in Windows, Disk"
+        say "Management, right-click the volume, 'Shrink Volume'; on Linux, shrink the"
+        say "filesystem with resize2fs and then the partition with parted. Or choose 'manual'"
+        say "and prepare the partitions yourself. Nothing was changed."
+        die "not enough free space on $DISK"
+    fi
+    os=$(disk_os "$DISK")
+    [[ -z "$os" ]] || say "Keeping what is on $DISK: $os."
+    NEW_ESP=no
+    FORMAT_ESP=no
+    if [[ "$FIRMWARE" == uefi ]]; then
+        mapfile -t OPTIONS < <(esp_choices)
+        if ((${#OPTIONS[@]})); then
+            on_disk=$(esp_of_disk "$DISK" || true)
+            default_esp=${OPTIONS[0]%%[[:space:]]*}
+            [[ -n "$on_disk" ]] && default_esp=$on_disk
+            pick ESP ESP "EFI system partition to install the boot loader into (kept as it is)" \
+                "$default_esp" valid_option
+            set_esp_format "$ESP"
+        else
+            ESP=create
+            NEW_ESP=yes
+            FORMAT_ESP=yes
+            say "No EFI system partition found: a 1 GiB one is created in the free space."
+        fi
+    fi
+}
+
+ask_manual_parts() {
+    local first
+    ESP=""
+    if [[ "$FIRMWARE" == uefi ]]; then
+        mapfile -t OPTIONS < <(esp_choices)
+        ((${#OPTIONS[@]})) ||
+            die "no FAT32 EFI system partition found to install the boot loader into. With 'erase' the installer creates one; for manual partitioning, create it first (partitioner of your choice) and start again. Nothing was changed."
+        first=${OPTIONS[0]%%[[:space:]]*}
+        pick ESP ESP "EFI system partition for the boot loader (kept as it is)" "$first" valid_option
+        set_esp_format "$ESP"
+    fi
+    mapfile -t OPTIONS < <(part_choices root ${ESP:+"$ESP"})
+    ((${#OPTIONS[@]})) ||
+        die "no partition of ${MIN_ROOT_GIB} GiB or more to install Yarch on. Create one first (partitioner of your choice) and start again. Nothing was changed."
+    pick ROOT_PART ROOT_PART "Partition to FORMAT and install Yarch into (btrfs)" "" valid_option
+    mapfile -t OPTIONS < <(part_choices boot ${ESP:+"$ESP"} "$ROOT_PART")
+    ((${#OPTIONS[@]})) ||
+        die "no partition left for /boot (1 GiB or more, formatted ext4). Create one first and start again. Nothing was changed."
+    pick BOOT_PART BOOT_PART "Partition to FORMAT as /boot (ext4)" "" valid_option
+    if [[ -n "${CONF[HOME_PART]+set}" ]]; then
+        SEPARATE_HOME=yes
+    else
+        ask_yes_no SEPARATE_HOME SEPARATE_HOME "Keep a separate /home partition (an existing one, never formatted)?" no
+    fi
+    HOME_PART=""
+    if [[ "$SEPARATE_HOME" == yes ]]; then
+        mapfile -t OPTIONS < <(part_choices home ${ESP:+"$ESP"} "$ROOT_PART" "$BOOT_PART")
+        ((${#OPTIONS[@]})) || die "no partition of 5 GiB or more left for /home. Nothing was changed."
+        pick HOME_PART HOME_PART "Existing /home partition (kept as it is)" "" valid_option
+    fi
+}
+
+ask_bootloader() {
+    local default=systemd-boot d other
+    if [[ "$MODE" != erase ]]; then
+        if [[ -n "${CONF[BOOTLOADER]+set}" && "${CONF[BOOTLOADER]}" != grub ]]; then
+            die "$CONF_FILE: BOOTLOADER=${CONF[BOOTLOADER]} needs MODE=erase; other systems are found by GRUB"
+        fi
+        BOOTLOADER=grub
+        say "Boot loader: GRUB (it starts the systems that are already there, too)."
+        return
+    fi
+    if [[ "$FIRMWARE" == bios ]]; then
+        if [[ -n "${CONF[BOOTLOADER]+set}" && "${CONF[BOOTLOADER]}" != grub ]]; then
+            die "$CONF_FILE: BOOTLOADER=${CONF[BOOTLOADER]} is for UEFI; BIOS always uses GRUB"
+        fi
+        BOOTLOADER=grub
+        say "Boot loader: GRUB (legacy BIOS)."
+        return
+    fi
+    # Erasing this disk leaves only the systems on the other disks. GRUB is the default
+    # when there are any: it puts them in its menu, systemd-boot cannot.
+    for d in "${DISKS[@]}"; do
+        [[ "$d" == "$DISK" ]] && continue
+        other=$(disk_os "$d")
+        [[ -n "$other" ]] && default=grub && break
+    done
+    OPTIONS=(
+        "systemd-boot  Yarch only: the simplest boot menu, kernels on the 2 GiB ESP"
+        "grub          Also starts other systems (Windows, another Linux) with os-prober"
+    )
+    pick BOOTLOADER BOOTLOADER "Boot loader" "$default" valid_bootloader
+}
+
+# plan_layout: the devices this install writes to, decided from MODE and the answers. Read
+# only. For "alongside" it also fixes where the new partitions go in the free space.
+plan_layout() {
+    local n sec pos free_line start end gib
+    N_BIOS="" N_ESP="" N_BOOT="" N_ROOT=""
+    case "$MODE" in
+        erase)
+            if [[ "$FIRMWARE" == uefi ]]; then
+                P_ESP=$(part "$DISK" 1)
+                FORMAT_ESP=yes
+                if [[ "$BOOTLOADER" == systemd-boot ]]; then
+                    ESP_AT=/boot
+                    P_ROOT=$(part "$DISK" 2)
+                else
+                    ESP_AT=/efi
+                    P_BOOT=$(part "$DISK" 2)
+                    P_ROOT=$(part "$DISK" 3)
+                fi
+            else
+                ESP_AT=""
+                P_BOOT=$(part "$DISK" 2)
+                P_ROOT=$(part "$DISK" 3)
+            fi
+            GRUB_DISK=$DISK
+            ;;
+        alongside)
+            free_line=$(largest_free "$DISK")
+            read -r start end gib <<<"$free_line"
+            FREE_START=$start
+            FREE_END=$end
+            sec=$(lsblk -dno LOG-SEC "$DISK" 2>/dev/null || true)
+            [[ "$sec" =~ ^[0-9]+$ ]] || sec=512
+            pos=$FREE_START
+            n=$(next_part_number "$DISK")
+            ESP_AT=/efi
+            P_ESP=$ESP
+            if [[ "$NEW_ESP" == yes ]]; then
+                N_ESP=$n
+                ESP_START=$pos
+                ESP_END=$((pos + 1073741824 / sec - 1))
+                pos=$((ESP_END + 1))
+                n=$((n + 1))
+                P_ESP=$(part "$DISK" "$N_ESP")
+            fi
+            if [[ "$FIRMWARE" == bios ]]; then
+                N_BIOS=$n
+                BIOS_START=$pos
+                BIOS_END=$((pos + 1048576 / sec - 1))
+                pos=$((BIOS_END + 1))
+                n=$((n + 1))
+                ESP_AT=""
+            fi
+            N_BOOT=$n
+            BOOT_START=$pos
+            BOOT_END=$((pos + BOOT_GIB * 1073741824 / sec - 1))
+            pos=$((BOOT_END + 1))
+            n=$((n + 1))
+            N_ROOT=$n
+            ROOT_START=$pos
+            ROOT_END=$FREE_END
+            P_BOOT=$(part "$DISK" "$N_BOOT")
+            P_ROOT=$(part "$DISK" "$N_ROOT")
+            GRUB_DISK=$DISK
+            ;;
+        manual)
+            P_ESP=$ESP
+            P_BOOT=$BOOT_PART
+            P_ROOT=$ROOT_PART
+            P_HOME=$HOME_PART
+            DISK=$(disk_of "$P_ROOT")
+            [[ -n "$DISK" ]] || die "could not work out which disk $P_ROOT is on"
+            ESP_AT=$([[ "$FIRMWARE" == uefi ]] && echo /efi || echo "")
+            GRUB_DISK=$(disk_of "$P_ROOT")
+            [[ "$FIRMWARE" == uefi ]] || check_bios_grub "$GRUB_DISK"
+            ;;
+    esac
+}
+
+# describe_layout: the plan as one line for the summary.
+describe_layout() {
+    local out=""
+    case "$MODE" in
+        erase)
+            if [[ "$FIRMWARE" == uefi ]]; then
+                if [[ "$BOOTLOADER" == systemd-boot ]]; then
+                    out="$(part "$DISK" 1) 2 GiB ESP (/boot), $(part "$DISK" 2) rest"
+                else
+                    out="$(part "$DISK" 1) 2 GiB ESP (/efi), $(part "$DISK" 2) 2 GiB /boot, $(part "$DISK" 3) rest"
+                fi
+            else
+                out="$(part "$DISK" 1) 1 MiB bios_grub, $(part "$DISK" 2) 2 GiB /boot, $(part "$DISK" 3) rest"
+            fi
+            ;;
+        alongside)
+            if [[ -n "$P_ESP" ]]; then
+                if [[ "$NEW_ESP" == yes ]]; then
+                    out+="$P_ESP ESP (/efi, new), "
+                elif [[ "$FORMAT_ESP" == yes ]]; then
+                    out+="$P_ESP ESP (/efi, empty, formatted), "
+                else
+                    out+="$P_ESP ESP (/efi, kept), "
+                fi
+            fi
+            out+="$P_BOOT /boot (new), $P_ROOT root (new)"
+            ;;
+        manual)
+            if [[ -n "$P_ESP" ]]; then
+                [[ "$FORMAT_ESP" == yes ]] && out+="$P_ESP ESP (/efi, formatted), " || out+="$P_ESP ESP (/efi, kept), "
+            fi
+            out+="$P_BOOT /boot (formatted), $P_ROOT root (formatted)"
+            [[ -n "$P_HOME" ]] && out+=", $P_HOME /home (kept)"
+            ;;
+    esac
+    [[ "$ENCRYPT" == yes ]] && out+=" (LUKS2, btrfs)" || out+=" (btrfs)"
+    printf '%s' "$out"
+}
+
 # ----------------------------------------------------------------------------- start
 
 if ((LIST_PACKAGES)); then
-    # The union of what target_packages can ask for; iso/build.sh --offline downloads it.
-    printf '%s\n' base linux linux-firmware btrfs-progs sudo networkmanager intel-ucode amd-ucode grub \
-        yarch yarch-desktop yarch-system yarch-dev
+    # The union of what an install can ask for; iso/build.sh --offline downloads it.
+    printf '%s\n' base linux linux-firmware btrfs-progs sudo networkmanager intel-ucode amd-ucode \
+        grub efibootmgr os-prober ntfs-3g yarch yarch-desktop yarch-system yarch-dev
     gpu_packages intel amd nvidia nouveau
+    exit 0
+fi
+
+# --detect: what is on this machine, and nothing else. Read-only, no root needed, and it
+# does not read a preseeded file: it is also the answer to "which disk is which?".
+if ((DETECT)); then
+    detect_firmware
+    list_disks
+    printf 'firmware %s\n' "$FIRMWARE"
+    printf 'live medium %s\n' "${LIVE_DISK:-not found}"
+    for d in "${DISKS[@]}"; do
+        detect_os=$(disk_os "$d")
+        detect_free=$(largest_free "$d")
+        detect_free=${detect_free##* }
+        printf 'disk %s  %s  %s  free %s GiB\n' "$d" "$(lsblk -dno SIZE "$d" 2>/dev/null || true)" \
+            "${detect_os:-no other system}" "${detect_free:-0}"
+        while IFS=$'\t' read -r name fstype label size ptype plabel; do
+            detect_esp=""
+            [[ "$ptype" == "$GUID_ESP" ]] && detect_esp="  EFI system"
+            printf '  part /dev/%s  %s  %s%s%s\n' "$name" "$size" "${fstype:-unformatted}" \
+                "${label:+ ($label)}" "$detect_esp"
+        done < <(parts_of "$d")
+    done
     exit 0
 fi
 
@@ -816,8 +1398,9 @@ cat >&2 <<'EOF_BANNER'
 
   Yarch installer
 
-  This installs Yarch to one whole disk. That disk will be ERASED.
-  Press Ctrl+C at any question to abort; nothing is changed until you confirm.
+  This installs Yarch to a disk. "erase" wipes the whole disk; "alongside" and "manual"
+  keep the systems that are already there. Nothing is written until you confirm at the
+  end, and Ctrl+C at any question aborts.
 EOF_BANNER
 ((DRY_RUN)) && say "  DRY RUN: commands are printed, nothing is executed."
 [[ -n "$CONF_FILE" ]] && say "  Preseeded answers: $CONF_FILE"
@@ -826,7 +1409,11 @@ step "Checking the system"
 detect_firmware
 detect_microcode
 detect_gpu
-say "Firmware: $FIRMWARE$( [[ $FIRMWARE == uefi ]] && echo ' (systemd-boot)' || echo ' (GRUB)')"
+if [[ "$FIRMWARE" == uefi ]]; then
+    say "Firmware: UEFI (64-bit)"
+else
+    say "Firmware: BIOS (legacy)"
+fi
 say "CPU microcode: ${MICROCODE:-none detected}"
 say "Graphics: ${GPU_FOUND:-none detected}"
 
@@ -852,10 +1439,20 @@ check_network
 step "Disk"
 list_disks
 ((${#DISKS[@]} > 0)) || die "no installable disk found (lsblk shows no whole disk of 16 GiB or more)"
-mapfile -t OPTIONS < <(lsblk -dpno NAME,SIZE,TRAN,MODEL "${DISKS[@]}" | sed 's/[[:space:]]\+/  /g')
-DEFAULT_DISK=""
-((${#DISKS[@]} == 1)) && DEFAULT_DISK=${DISKS[0]}
-pick DISK DISK "Target disk (it will be ERASED)" "$DEFAULT_DISK" valid_disk
+MODE=erase
+OPTIONS=(
+    "erase      Erase one whole disk and give all of it to Yarch"
+    "alongside  Keep the systems already on a disk: Yarch goes into its free space"
+    "manual     Choose existing partitions: an ESP, a /boot and a root"
+)
+pick MODE MODE "How should Yarch use a disk?" erase valid_mode
+case "$MODE" in
+    erase) ask_erase_disk ;;
+    alongside) ask_alongside_disk ;;
+    manual) ask_manual_parts ;;
+esac
+ask_bootloader
+plan_layout
 
 step "User"
 ask USERNAME USERNAME "Username" "" valid_username
@@ -914,29 +1511,59 @@ ask DOTFILES DOTFILES "Personal dotfiles git URL (optional, Enter to skip)" "" v
 
 # ----------------------------------------------------------------------------- confirm
 
-if [[ "$FIRMWARE" == uefi ]]; then
-    P_BOOT=$(part "$DISK" 1)
-    P_ROOT=$(part "$DISK" 2)
-    LAYOUT="$P_BOOT 2 GiB EFI system (/boot), $P_ROOT rest"
-else
-    P_BIOSGRUB=$(part "$DISK" 1)
-    P_BOOT=$(part "$DISK" 2)
-    P_ROOT=$(part "$DISK" 3)
-    LAYOUT="$P_BIOSGRUB 1 MiB bios_grub, $P_BOOT 2 GiB ext4 (/boot), $P_ROOT rest"
-fi
-[[ "$ENCRYPT" == yes ]] && LAYOUT+=" (LUKS2, btrfs)" || LAYOUT+=" (btrfs)"
+OS_ON_DISK=$(disk_os "$DISK")
 if ((OFFLINE)); then PACKAGES_FROM="this ISO (offline)"
 elif ((EMBEDDED)); then PACKAGES_FROM="Arch mirrors + the Yarch packages on this ISO"
 else PACKAGES_FROM="Arch mirrors + $YARCH_REPO_URL"
+fi
+if [[ "$BOOTLOADER" == grub ]]; then
+    BOOT_TEXT="GRUB ($FIRMWARE)"
+    [[ "$FIRMWARE" == uefi ]] && BOOT_TEXT+=", os-prober adds the other systems"
+else
+    BOOT_TEXT="systemd-boot (UEFI, Yarch only)"
+fi
+DISK_LINE=$DISK
+[[ -n "$OS_ON_DISK" ]] && DISK_LINE+=" (holds: $OS_ON_DISK)"
+
+if [[ "$MODE" == erase ]]; then
+    CONFIRM_WORD=ERASE
+    [[ -n "$OS_ON_DISK" ]] && CONFIRM_WORD=$DISK
+    CONFIRM_PROMPT="Type $CONFIRM_WORD to wipe $DISK and install"
+else
+    # A partition that still holds Windows is a disk to be sure about: the word is the
+    # device itself, so it cannot be typed by muscle memory.
+    FOREIGN_FORMAT=""
+    for dev in "$P_ROOT" "$P_BOOT"; do
+        [[ -n "$dev" ]] || continue
+        case "$(lsblk -no FSTYPE "$dev" 2>/dev/null | head -n1)" in
+            ntfs | ntfs3) FOREIGN_FORMAT=$dev ;;
+        esac
+    done
+    CONFIRM_WORD=INSTALL
+    if [[ -n "$FOREIGN_FORMAT" ]]; then CONFIRM_WORD=$FOREIGN_FORMAT; fi
+    CONFIRM_PROMPT="Type $CONFIRM_WORD to format the partitions above and install"
 fi
 
 cat >&2 <<EOF
 
 Summary
-  Disk        $DISK  <-- EVERYTHING ON IT WILL BE ERASED
-  Layout      $LAYOUT
+  Disk        $DISK_LINE
+EOF
+if [[ "$MODE" == erase ]]; then
+    cat >&2 <<EOF
+  Action      ERASE $DISK: everything on it is destroyed
+  Layout      $(describe_layout)
+EOF
+else
+    cat >&2 <<EOF
+  Action      keep the other partitions; write only the ones below
+  Layout      $(describe_layout)
+EOF
+fi
+cat >&2 <<EOF
   Snapshots   before every update, bootable from the boot menu
   Firmware    $FIRMWARE
+  Boot loader $BOOT_TEXT
   Graphics    ${GPU_DRIVERS[*]:-generic (mesa)}
   Keyboard    $KEYMAP (desktop: $XKB_LAYOUT${XKB_VARIANT:+ $XKB_VARIANT})
   Timezone    $TIMEZONE
@@ -947,19 +1574,43 @@ Summary
   Dotfiles    ${DOTFILES:-none}
   Packages    $PACKAGES_FROM
 EOF
-
-if [[ "${CONF[AUTO_ERASE]:-no}" == yes && -n "${CONF[DISK]:-}" ]]; then
+if [[ "$OS_ON_DISK" == *Windows* ]]; then
     say ""
-    say "AUTO_ERASE=yes in $CONF_FILE: erasing $DISK without asking."
+    say "  Windows: shut it down completely first (Windows' own Fast Startup keeps its"
+    say "  filesystem hibernated; Control Panel, Power Options, 'Turn on fast startup' off)."
+fi
+if [[ -n "${FOREIGN_FORMAT:-}" ]]; then
+    say ""
+    warn "$FOREIGN_FORMAT holds a Windows filesystem and is FORMATTED by this install."
+fi
+
+# AUTO_ERASE skips the typed confirmation, but only when the file also pins everything the
+# install acts on: a stick booted on another machine must not wipe it on its own.
+AUTO_OK=no
+if [[ "${CONF[AUTO_ERASE]:-no}" == yes ]]; then
+    case "$MODE" in
+        erase) [[ -n "${CONF[DISK]:-}" ]] && AUTO_OK=yes ;;
+        alongside) [[ -n "${CONF[DISK]:-}" ]] && AUTO_OK=yes ;;
+        manual)
+            if [[ -n "${CONF[ROOT_PART]:-}" && -n "${CONF[BOOT_PART]:-}" ]]; then
+                [[ "$FIRMWARE" != uefi || -n "${CONF[ESP]:-}" ]] && AUTO_OK=yes
+            fi
+            ;;
+    esac
+fi
+
+if [[ "$AUTO_OK" == yes ]]; then
+    say ""
+    say "AUTO_ERASE=yes in $CONF_FILE: not asking for $CONFIRM_WORD."
 else
     say ""
     if ((GUM)); then
-        CONFIRM=$(gum_or_abort input --header "Type ERASE to wipe $DISK and install; anything else aborts")
+        CONFIRM=$(gum_or_abort input --header "$CONFIRM_PROMPT; anything else aborts")
     else
-        printf 'Type ERASE to wipe %s and install, anything else aborts: ' "$DISK" >&2
+        printf '%s, anything else aborts: ' "$CONFIRM_PROMPT" >&2
         read_line CONFIRM
     fi
-    [[ "$CONFIRM" == ERASE ]] || die "aborted, nothing was changed"
+    [[ "$CONFIRM" == "$CONFIRM_WORD" ]] || die "aborted, nothing was changed"
 fi
 
 # =============================================================================
@@ -971,25 +1622,53 @@ DESTRUCTIVE=1
 STAGE_TOTAL=6
 if ((!DRY_RUN)); then
     [[ -b "$DISK" ]] || die "$DISK is not a block device"
-    if lsblk -nro MOUNTPOINTS "$DISK" | grep -q .; then
+    if [[ "$MODE" == erase ]] && lsblk -nro MOUNTPOINTS "$DISK" | grep -q .; then
         die "$DISK has mounted partitions; unmount them first (lsblk $DISK)"
     fi
+    # Nothing that is formatted (or mounted into the new system) may be in use.
+    for dev in "$P_ROOT" "$P_BOOT" "$P_ESP" "$P_HOME"; do
+        if [[ -n "$dev" ]] && lsblk -nro MOUNTPOINTS "$dev" | grep -q .; then
+            die "$dev is mounted; unmount it first (umount $dev)"
+        fi
+    done
     say ""
     say "Installing. Full output: $LOG"
 fi
 
 stage "Preparing $DISK"
-run wipefs --all --force "$DISK"
-run sgdisk --zap-all "$DISK"
 if [[ "$ENCRYPT" == yes ]]; then ROOT_TYPE=8309; else ROOT_TYPE=8304; fi
-if [[ "$FIRMWARE" == uefi ]]; then
-    run sgdisk -n 1:0:+2G -t 1:ef00 -c 1:EFI -n "2:0:0" -t "2:$ROOT_TYPE" -c 2:root "$DISK"
-else
-    run sgdisk -n 1:0:+1M -t 1:ef02 -c 1:bios_grub -n 2:0:+2G -t 2:8300 -c 2:boot \
-        -n "3:0:0" -t "3:$ROOT_TYPE" -c 3:root "$DISK"
+if [[ "$MODE" == erase ]]; then
+    run wipefs --all --force "$DISK"
+    run sgdisk --zap-all "$DISK"
+    if [[ "$FIRMWARE" == uefi ]]; then
+        if [[ "$BOOTLOADER" == systemd-boot ]]; then
+            run sgdisk -n 1:0:+2G -t 1:ef00 -c 1:EFI -n "2:0:0" -t "2:$ROOT_TYPE" -c 2:root "$DISK"
+        else
+            run sgdisk -n 1:0:+2G -t 1:ef00 -c 1:EFI -n 2:0:+2G -t 2:8300 -c 2:boot \
+                -n "3:0:0" -t "3:$ROOT_TYPE" -c 3:root "$DISK"
+        fi
+    else
+        run sgdisk -n 1:0:+1M -t 1:ef02 -c 1:bios_grub -n 2:0:+2G -t 2:8300 -c 2:boot \
+            -n "3:0:0" -t "3:$ROOT_TYPE" -c 3:root "$DISK"
+    fi
+    run partprobe "$DISK"
+    run udevadm settle
+elif [[ "$MODE" == alongside ]]; then
+    # New partitions go into the free space; every partition already on the disk stays.
+    if [[ -n "$N_BIOS" ]]; then
+        run sgdisk -n "$N_BIOS:$BIOS_START:$BIOS_END" -t "$N_BIOS:ef02" -c "$N_BIOS:bios_grub" "$DISK"
+    fi
+    if [[ -n "$N_ESP" ]]; then
+        run sgdisk -n "$N_ESP:$ESP_START:$ESP_END" -t "$N_ESP:ef00" -c "$N_ESP:EFI" "$DISK"
+    fi
+    run sgdisk -n "$N_BOOT:$BOOT_START:$BOOT_END" -t "$N_BOOT:8300" -c "$N_BOOT:boot" "$DISK"
+    run sgdisk -n "$N_ROOT:$ROOT_START:$ROOT_END" -t "$N_ROOT:$ROOT_TYPE" -c "$N_ROOT:root" "$DISK"
+    run partprobe "$DISK"
+    run udevadm settle
 fi
-run partprobe "$DISK"
-run udevadm settle
+for dev in "$P_ESP" "$P_BOOT" "$P_ROOT"; do
+    if [[ -n "$dev" ]]; then wait_for_dev "$dev"; fi
+done
 
 if [[ "$ENCRYPT" == yes ]]; then
     run_secret "encryption passphrase" "$LUKS_PASSWORD" \
@@ -1001,26 +1680,39 @@ else
     ROOT_DEV=$P_ROOT
 fi
 run mkfs.btrfs -f -L yarch "$ROOT_DEV"
-if [[ "$FIRMWARE" == uefi ]]; then
-    run mkfs.fat -F 32 -n EFI "$P_BOOT"
-else
+# The ESP is only formatted when this install created it: an existing one carries the boot
+# loaders of the systems that were already there.
+if [[ -n "$P_ESP" && "$FORMAT_ESP" == yes ]]; then
+    run mkfs.fat -F 32 -n EFI "$P_ESP"
+fi
+if [[ -n "$P_BOOT" ]]; then
     run mkfs.ext4 -F -L boot "$P_BOOT"
 fi
 
 # Subvolumes: @ is the system and the only one snapshots roll back. Home, logs and the
 # package cache are kept out of it, and the snapshots themselves live in @snapshots.
 run mount "$ROOT_DEV" "$TARGET"
-for sv in @ @home @log @pkg @snapshots; do run btrfs subvolume create "$TARGET/$sv"; done
+for sv in @ @log @pkg @snapshots; do run btrfs subvolume create "$TARGET/$sv"; done
+[[ -n "$P_HOME" ]] || run btrfs subvolume create "$TARGET/@home"
 run umount "$TARGET"
 run mount -o "$BTRFS_OPTS,subvol=@" "$ROOT_DEV" "$TARGET"
-run mount --mkdir -o "$BTRFS_OPTS,subvol=@home" "$ROOT_DEV" "$TARGET/home"
+if [[ -n "$P_HOME" ]]; then
+    # An existing /home, with the user's files on it, used as it is.
+    run mount --mkdir "$P_HOME" "$TARGET/home"
+else
+    run mount --mkdir -o "$BTRFS_OPTS,subvol=@home" "$ROOT_DEV" "$TARGET/home"
+fi
 run mount --mkdir -o "$BTRFS_OPTS,subvol=@log" "$ROOT_DEV" "$TARGET/var/log"
 run mount --mkdir -o "$BTRFS_OPTS,subvol=@pkg" "$ROOT_DEV" "$TARGET/var/cache/pacman/pkg"
 run mount --mkdir -o "$BTRFS_OPTS,subvol=@snapshots" "$ROOT_DEV" "$TARGET/.snapshots"
-if [[ "$FIRMWARE" == uefi ]]; then
-    run mount --mkdir -o fmask=0077,dmask=0077 "$P_BOOT" "$TARGET/boot"
-else
+if [[ -n "$P_ESP" && "$ESP_AT" == /boot ]]; then
+    run mount --mkdir -o fmask=0077,dmask=0077 "$P_ESP" "$TARGET/boot"
+fi
+if [[ -n "$P_BOOT" ]]; then
     run mount --mkdir "$P_BOOT" "$TARGET/boot"
+fi
+if [[ -n "$P_ESP" && "$ESP_AT" == /efi ]]; then
+    run mount --mkdir -o fmask=0077,dmask=0077 "$P_ESP" "$TARGET/efi"
 fi
 
 stage "Installing packages" packages
@@ -1051,7 +1743,12 @@ fi
 
 PACKAGES=(base linux linux-firmware btrfs-progs sudo networkmanager yarch yarch-desktop yarch-system)
 [[ -n "$MICROCODE" ]] && PACKAGES+=("$MICROCODE")
-[[ "$FIRMWARE" == bios ]] && PACKAGES+=(grub)
+if [[ "$BOOTLOADER" == grub ]]; then
+    # os-prober is what puts Windows (and another Linux) in GRUB's menu; it needs ntfs-3g
+    # to read an NTFS Windows volume.
+    PACKAGES+=(grub os-prober ntfs-3g)
+    [[ "$FIRMWARE" == uefi ]] && PACKAGES+=(efibootmgr)
+fi
 [[ "$DEV" == yes ]] && PACKAGES+=(yarch-dev)
 [[ "$QT" == yes ]] && PACKAGES+=(yarch-qt)
 [[ "$YARCH_SIGNED" == yes ]] && PACKAGES+=(yarch-keyring)
@@ -1172,7 +1869,7 @@ else
     CMDLINE="root=UUID=$ROOT_UUID rootflags=subvol=@ rw"
 fi
 write_file "$TARGET/etc/kernel/cmdline" 0644 "$CMDLINE"
-if [[ "$FIRMWARE" == uefi ]]; then
+if [[ "$BOOTLOADER" == systemd-boot ]]; then
     in_chroot bootctl install
     write_file "$TARGET/boot/loader/loader.conf" 0644 "default yarch.conf
 timeout 3
@@ -1183,14 +1880,63 @@ linux   /vmlinuz-linux
 initrd  /initramfs-linux.img
 options $CMDLINE"
 else
-    in_chroot grub-install --target=i386-pc "$DISK"
-    # /boot is a separate unencrypted partition, so GRUB itself never needs to unlock LUKS.
-    # grub-mkconfig finds the btrfs root and its subvolume by itself.
+    # GRUB: /boot holds the kernels and GRUB's own modules, the ESP only gets grubx64.efi.
+    # An existing ESP is shared with the systems already installed, never rewritten.
+    GRUB_UEFI_DIR=/efi
+    if [[ "$FIRMWARE" == uefi ]]; then
+        if ! run_try arch-chroot "$TARGET" grub-install --target=x86_64-efi --efi-directory="$GRUB_UEFI_DIR" \
+            --bootloader-id=YARCH --recheck; then
+            warn "could not write a firmware boot entry (NVRAM read-only?); installing GRUB without one"
+            in_chroot grub-install --target=x86_64-efi --efi-directory="$GRUB_UEFI_DIR" \
+                --bootloader-id=YARCH --no-nvram --recheck
+            warn "point the firmware at \\EFI\\YARCH\\grubx64.efi, or run grub-install again later"
+        fi
+    else
+        in_chroot grub-install --target=i386-pc --recheck "${GRUB_DISK:-$DISK}"
+    fi
+    # /boot is a separate unencrypted partition, so GRUB itself never has to unlock LUKS;
+    # only the LUKS UUID has to be on the kernel command line. root= and the btrfs
+    # subvolume are found by grub-mkconfig, and rootflags is repeated to be sure.
     run sed -i -e 's|^#\?GRUB_DISTRIBUTOR=.*|GRUB_DISTRIBUTOR="Yarch"|' \
-        -e "s|^GRUB_CMDLINE_LINUX=.*|GRUB_CMDLINE_LINUX=\"$LUKS_ARG\"|" "$TARGET/etc/default/grub"
+        -e "s|^#\?GRUB_CMDLINE_LINUX=.*|GRUB_CMDLINE_LINUX=\"${LUKS_ARG:+$LUKS_ARG }rootflags=subvol=@\"|" \
+        "$TARGET/etc/default/grub"
+    # A menu with a timer, and os-prober on: it is what puts Windows in the menu.
+    for kv in GRUB_TIMEOUT=5 GRUB_TIMEOUT_STYLE=menu GRUB_DISABLE_OS_PROBER=false; do
+        key=${kv%%=*}
+        if grep -q "^#\?$key=" "$TARGET/etc/default/grub"; then
+            run sed -i "s|^#\?$key=.*|$kv|" "$TARGET/etc/default/grub"
+        else
+            run_append "$TARGET/etc/default/grub" printf '%s\n' "$kv"
+        fi
+    done
+    # The live medium's own partitions are not "another system": keep them out of the menu.
+    if [[ -n "$LIVE_UUIDS" ]]; then
+        run_append "$TARGET/etc/default/grub" printf 'GRUB_OS_PROBER_SKIP_LIST="%s"\n' "$LIVE_UUIDS"
+    fi
     in_chroot grub-mkconfig -o /boot/grub/grub.cfg
     # grub-mkconfig titles the entries "<distributor> Linux"; the system is just "Yarch".
     run sed -i 's/Yarch Linux/Yarch/g' "$TARGET/boot/grub/grub.cfg"
+    # os-prober cannot read a hibernated Windows (Fast Startup). When it did not produce a
+    # menu entry but the ESP carries Windows' boot loader, chainload it explicitly.
+    if [[ -n "$P_ESP" && -s "$TARGET/efi/EFI/Microsoft/Boot/bootmgfw.efi" ]] &&
+        ! grep -qi 'Windows Boot Manager' "$TARGET/boot/grub/grub.cfg" 2>/dev/null; then
+        capture ESP_UUID "<UUID-of-$P_ESP>" blkid -s UUID -o value "$P_ESP"
+        WINDOWS_ENTRY="#!/bin/sh
+exec tail -n +3 \$0
+# Windows' own boot loader on the EFI system partition, for when os-prober cannot find it
+# (a hibernated Windows, or Fast Startup left on).
+menuentry 'Windows Boot Manager' --class windows --class os {
+    insmod part_gpt
+    insmod fat
+    insmod chain
+    search --no-floppy --fs-uuid --set=root $ESP_UUID
+    chainloader /EFI/Microsoft/Boot/bootmgfw.efi
+}"
+        write_file "$TARGET/etc/grub.d/41_yarch_windows" 0755 "$WINDOWS_ENTRY"
+        in_chroot grub-mkconfig -o /boot/grub/grub.cfg
+        run sed -i 's/Yarch Linux/Yarch/g' "$TARGET/boot/grub/grub.cfg"
+        say "  os-prober did not find Windows; added a chainload entry for it to the menu"
+    fi
 fi
 
 stage "Setting up the desktop for $USERNAME"
@@ -1222,6 +1968,12 @@ else
     say "Yarch is installed, but setting up the desktop for $USERNAME failed."
     say "After reboot, log in on a console (Ctrl+Alt+F2) and run: bash $PROJECT/install/all.sh"
     say "Its log is ~/.local/state/yarch/install.log."
+fi
+if [[ "$MODE" != erase && "$BOOTLOADER" == grub ]]; then
+    say ""
+    say "The other systems are in the GRUB menu (os-prober put them there). If Windows is"
+    say "missing from it, shut Windows down completely (Fast Startup off) and run:"
+    say "  sudo grub-mkconfig -o /boot/grub/grub.cfg"
 fi
 if ((GUM && !DRY_RUN)); then
     if gum confirm "Remove the install medium. Reboot now?" --default=true; then systemctl reboot; fi

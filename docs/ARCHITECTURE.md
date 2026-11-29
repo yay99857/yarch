@@ -118,8 +118,10 @@ What turns "Arch with the Yarch desktop" into Yarch is small and lives in two pl
 
 - **The ISO installer** (`iso/`, documented in `iso/README.md`) decides the disk layout:
   btrfs with the subvolumes `@`, `@home`, `@log`, `@pkg`, `@snapshots`, optional LUKS2,
-  systemd-boot (UEFI) or GRUB (BIOS), and `/etc/kernel/cmdline` as the one place the
-  kernel command line lives.
+  systemd-boot (UEFI, Yarch only) or GRUB (always on BIOS and for dual boot, where
+  os-prober adds the other systems), and `/etc/kernel/cmdline` as the one place the
+  kernel command line lives. A disk is erased, used inside its free space, or partitioned
+  by hand; only the partitions named in the summary are written.
 - **The `yarch-system` package** (`pkg/yarch-system/`) carries what must keep working
   across updates: `os-release` and `issue` (restored by a pacman hook whenever Arch's
   `filesystem` package rewrites them), `yarch-snapshot` with the hook that snapshots `@`

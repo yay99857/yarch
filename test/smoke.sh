@@ -49,16 +49,21 @@ env -u CLAUDE_CONFIG_DIR PATH="/usr/bin:/bin" HOME="$home" YARCH_PATH="$root" "$
 [ -f "$home/.claude/skills/yarch/SKILL.md" ]
 bash "$root/iso/profile/airootfs/usr/local/bin/yarch-install" --list-packages | grep -qx 'yarch-desktop' \
     || { echo "yarch-install --list-packages missing yarch-desktop"; exit 1; }
-# the ISO installer: a preseeded dry run must reach the end
-conf=$home/yarch.conf
-printf 'KEYMAP=us\nTIMEZONE=UTC\nHOSTNAME=box\nUSERNAME=alice\nPASSWORD=pw\nDISK=/dev/null\nENCRYPT=no\nLOCALE=pt_BR\nDOTFILES=\nAUTO_ERASE=yes\n' > "$conf"
+# the ISO installer: every disk mode and boot loader against a fake machine (no root, no
+# real disk), and a real dry run over this machine's own disks when there are any
+if ! bash "$root/test/installer-dry-run.sh" > "$home/installer.log" 2>&1; then
+    echo "installer dry runs failed"; tail -20 "$home/installer.log"; exit 1
+fi
 if command -v lsblk > /dev/null && [ -n "$(lsblk -dpno NAME 2> /dev/null)" ]; then
+    conf=$home/yarch.conf
+    printf 'KEYMAP=us\nTIMEZONE=UTC\nHOSTNAME=box\nUSERNAME=alice\nPASSWORD=pw\nENCRYPT=no\nLOCALE=pt_BR\nDOTFILES=\nAUTO_ERASE=yes\n' > "$conf"
     sed -i "s|^DISK=.*|DISK=$(lsblk -dpno NAME,TYPE | awk '$2 == "disk" {print $1; exit}')|" "$conf"
+    printf 'MODE=erase\n' >> "$conf"
     YARCH_CONF="$conf" YARCH_FIRMWARE=uefi bash "$root/iso/profile/airootfs/usr/local/bin/yarch-install" --dry-run \
         < /dev/null > "$home/dry-run.log" 2>&1 || { echo "yarch-install dry run failed"; tail -5 "$home/dry-run.log"; exit 1; }
     grep -q 'yarch-snapshot create' "$home/dry-run.log" || { echo "yarch-install dry run did not take the first snapshot"; exit 1; }
     # BIOS + encryption + NVIDIA takes the other branches
-    printf 'LUKS_PASSWORD=pw\n' >> "$conf" && sed -i 's/^ENCRYPT=no/ENCRYPT=yes/' "$conf"
+    printf 'LUKS_PASSWORD=pw\nBOOTLOADER=grub\n' >> "$conf" && sed -i 's/^ENCRYPT=no/ENCRYPT=yes/' "$conf"
     YARCH_CONF="$conf" YARCH_FIRMWARE=bios YARCH_GPU="intel nvidia" bash "$root/iso/profile/airootfs/usr/local/bin/yarch-install" --dry-run \
         < /dev/null > "$home/dry-run.log" 2>&1 || { echo "yarch-install dry run (bios) failed"; tail -5 "$home/dry-run.log"; exit 1; }
     grep -q 'pacstrap .* grub .*nvidia-open' "$home/dry-run.log" || { echo "yarch-install dry run (bios) installs the wrong packages"; exit 1; }

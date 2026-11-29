@@ -17,8 +17,11 @@ that structure and drops the weight.
 **On a blank machine**, use the ISO ([iso/README.md](iso/README.md)). It boots into the
 installer: a handful of questions, then btrfs with a snapshot before every update (each
 one bootable from the boot menu), optional disk encryption, drivers for your graphics
-card, and the desktop ready at first login. Yarch then updates as ordinary pacman
-packages from its own repository ([pkg/README.md](pkg/README.md)): `yarch update`.
+card, and the desktop ready at first login. It can erase a whole disk, install **alongside**
+Windows or another Linux (GRUB then boots both), or use partitions you choose; a disk that
+holds another system is shown as such, is never preselected, and is named one last time
+before anything is written. Yarch then updates as ordinary pacman packages from its own
+repository ([pkg/README.md](pkg/README.md)): `yarch update`.
 
 **On an existing Arch system**, to try the desktop without reinstalling, as your normal user:
 
