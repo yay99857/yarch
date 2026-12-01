@@ -52,7 +52,7 @@ GitHub Actions is off while the account is locked for billing (`ci/README.md`), 
 built and uploaded by hand after a change that touches packages:
 
 ```sh
-pkg/build.sh --native --sign 036CEC09D750C983EBB3E86DCAD55DE399854860
+pkg/build.sh --native --sign 83C629F64D4744670E9EF2B8F03D2C700080CEE1
 gh release upload repo pkg/out/* --clobber
 ```
 
@@ -63,7 +63,7 @@ section commented out, because a dead repository makes every `pacman -Syu` fail.
 ## Signing
 
 Every package and the database are signed with the key
-`036CEC09D750C983EBB3E86DCAD55DE399854860`, "Yarch packages
+`83C629F64D4744670E9EF2B8F03D2C700080CEE1`, "Yarch packages
 <yay99857@users.noreply.github.com>". Its public half is committed in `pkg/yarch-keyring/`
 (`yarch.gpg` plus the trust entry `yarch-trusted`), so `yarch-keyring` is part of every
 build and installed systems verify the repository with `SigLevel = Required
@@ -81,7 +81,7 @@ builds and in the repository secret `YARCH_GPG_KEY`, which `packages.yml` import
 Actions runs again. Build like this:
 
 ```sh
-pkg/build.sh --native --sign 036CEC09D750C983EBB3E86DCAD55DE399854860
+pkg/build.sh --native --sign 83C629F64D4744670E9EF2B8F03D2C700080CEE1
 iso/build.sh --signed        # installed systems get yarch-keyring
 ```
 
@@ -89,3 +89,20 @@ Sign every published build: installed systems verify signatures now, so an unsig
 upload is rejected instead of silently trusted. A machine installed before signing keeps
 `SigLevel = Optional TrustAll` until `sudo pacman -S yarch-keyring` and the `Required
 DatabaseOptional` line are applied to its `[yarch]` section by hand.
+
+### Moving an installed system to the new key
+
+The key changed on 2026-12-01: the old key `036CEC09…` no longer signs anything. A system
+that already trusts only the old key refuses the new `[yarch]` packages with "unknown key"
+until it trusts the new one. Run this once, as root, on each such machine:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/yay99857/yarch/main/pkg/yarch-keyring/yarch.gpg -o /tmp/yarch.gpg
+gpg --show-keys /tmp/yarch.gpg        # must show 83C629F64D4744670E9EF2B8F03D2C700080CEE1
+sudo pacman-key --add /tmp/yarch.gpg
+sudo pacman-key --lsign-key 83C629F64D4744670E9EF2B8F03D2C700080CEE1
+sudo pacman -Syu
+```
+
+The old key can stay in the keyring; it is harmless. `sudo pacman-key --delete 036CEC09D750C983EBB3E86DCAD55DE399854860`
+removes it.

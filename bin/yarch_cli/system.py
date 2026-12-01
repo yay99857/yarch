@@ -160,7 +160,7 @@ def cmd_agents(args):
     agents_setup(force=args.force)
 
 
-YARCH_KEY = "036CEC09D750C983EBB3E86DCAD55DE399854860"
+YARCH_KEY = "83C629F64D4744670E9EF2B8F03D2C700080CEE1"
 
 
 def keyring_problem():

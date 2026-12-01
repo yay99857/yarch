@@ -1847,7 +1847,7 @@ if [[ "$YARCH_SIGNED" == yes ]]; then
     in_chroot pacman-key --populate archlinux 2>/dev/null || true
     if in_chroot pacman-key --populate yarch; then
         in_chroot pacman-key --list-keys \
-            036CEC09D750C983EBB3E86DCAD55DE399854860 >/dev/null 2>&1 && KEYRING_OK=yes
+            83C629F64D4744670E9EF2B8F03D2C700080CEE1 >/dev/null 2>&1 && KEYRING_OK=yes
     fi
     if [[ "$KEYRING_OK" == yes ]]; then
         say "The [yarch] signing key is in the keyring of the installed system."
