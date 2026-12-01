@@ -209,39 +209,91 @@ as_user() { in_chroot runuser -u "$USERNAME" -- "$@"; }
 # are and names each one as it is downloaded and installed.
 STAGE_MODE=""
 
-# packages_progress: prints "PERCENT<TAB>TEXT" from the pacstrap output in $LOG, or nothing
+# The package stage's progress. pacman announces the download size ("Total Download Size")
+# and the number of packages; the package cache of the target fills as the archives arrive,
+# so the download share is the bytes in that cache (partial files included) against the
+# announced size. Downloading is the first 60% of the bar, installing the last 39%.
+PROG_PCT=0
+PROG_TEXT=""
+DL_BASE=0
+
+# cache_bytes: bytes of package archives in the target's cache, without signatures.
+cache_bytes() {
+    find "$TARGET/var/cache/pacman/pkg" -maxdepth 1 -name '*.pkg.tar*' ! -name '*.sig' \
+        -printf '%s\n' 2>/dev/null | awk '{ s += $1 } END { print s + 0 }'
+}
+
+# human_size BYTES: 1.2 GiB, 340.5 MiB...
+human_size() {
+    awk -v b="$1" 'BEGIN { split("B KiB MiB GiB TiB", u, " "); i = 1
+        while (b >= 1024 && i < 5) { b /= 1024; i++ }
+        printf "%.1f %s", b, u[i] }'
+}
+
+# announced_bytes TEXT: the "Total Download Size" of pacman's summary, in bytes (0 if absent).
+announced_bytes() {
+    local size
+    size=$(sed -n 's/^Total Download Size: *\([0-9.,]\+\) \(KiB\|MiB\|GiB\)$/\1 \2/p' <<<"$1" | tail -n1)
+    [[ -n "$size" ]] || { echo 0; return; }
+    awk -v s="${size// /|}" 'BEGIN { split(s, p, "|"); gsub(",", ".", p[1])
+        m["KiB"] = 1024; m["MiB"] = 1048576; m["GiB"] = 1073741824
+        printf "%d", p[1] * m[p[2]] }'
+}
+
+# packages_progress: sets PROG_PCT, PROG_TEXT from the pacstrap output in $LOG; returns 1
 # while pacman is still resolving. pacstrap runs in a pseudo-terminal (run_tty) with
-# NoProgressBar, so pacman prints one plain line per package as it starts downloading it
-# and as it installs it. Downloading is the first 60% of the bar, installing the rest.
+# NoProgressBar, so pacman prints one line per package as it installs it.
 packages_progress() {
-    local text total dl inst name
+    local text total inst name want have dl dl_name
     text=$(tr -d '\r' <"$LOG" 2>/dev/null)
     total=$(sed -n 's/^Packages\? (\([0-9]\+\)).*/\1/p' <<<"$text" | tail -n1)
-    [[ -n "$total" ]] && ((total > 0)) || return 0
+    [[ -n "$total" ]] && ((total > 0)) || return 1
     if grep -q 'post-transaction hooks' <<<"$text"; then
-        printf '99\tfinishing up'
+        PROG_PCT=99 PROG_TEXT="finishing up"
         return 0
     fi
     inst=$(grep -c '^installing .*\.\.\.$' <<<"$text" || true)
     if ((inst > 0)); then
         ((inst > total)) && inst=$total
         name=$(grep '^installing .*\.\.\.$' <<<"$text" | tail -n1 | sed -e 's/^installing //' -e 's/\.\.\.$//')
-        printf '%s\tinstalling %s/%s  %s' "$((60 + inst * 39 / total))" "$inst" "$total" "$name"
-    elif grep -q '^checking keyring\|^checking package integrity\|^loading package files' <<<"$text"; then
-        printf '60\tchecking the packages'
+        PROG_PCT=$((60 + inst * 39 / total))
+        PROG_TEXT="installed $inst of $total  ·  $name"
+        return 0
+    fi
+    if grep -q '^checking keyring\|^checking package integrity\|^loading package files' <<<"$text"; then
+        PROG_PCT=60 PROG_TEXT="checking the packages"
+        return 0
+    fi
+    want=$(announced_bytes "$text")
+    have=$(($(cache_bytes) - DL_BASE))
+    ((have < 0)) && have=0
+    dl_name=$(grep ' downloading\.\.\.$' <<<"$text" | tail -n1 | sed -e 's/^ *//' -e 's/ downloading\.\.\.$//')
+    if ((want > 0)); then
+        ((have > want)) && have=$want
+        PROG_PCT=$((have * 60 / want))
+        PROG_TEXT="downloaded $(human_size "$have") of $(human_size "$want")  ·  $dl_name"
     else
-        # A line appears when a download starts; a few are always in flight.
         dl=$(grep -c ' downloading\.\.\.$' <<<"$text" || true)
-        dl=$((dl > 5 ? dl - 5 : 0))
+        ((dl > 5)) && dl=$((dl - 5)) || dl=0
         ((dl > total)) && dl=$total
-        printf '%s\tdownloading %s/%s' "$((dl * 60 / total))" "$dl" "$total"
+        PROG_PCT=$((dl * 60 / total))
+        PROG_TEXT="downloading $dl of $total  ·  $dl_name"
     fi
 }
 
-# bar PERCENT: a 24-cell bar.
+# bar PERCENT: a 30-cell bar with eighth-block precision: cyan filled, dim track.
 bar() {
-    local filled=$(($1 * 24 / 100)) out="" i
-    for ((i = 0; i < 24; i++)); do if ((i < filled)); then out+="█"; else out+="░"; fi; done
+    local pct=$1 width=30 parts=(" " "▏" "▎" "▍" "▌" "▋" "▊" "▉") eighths full rest start out="" i
+    eighths=$((pct * width * 8 / 100))
+    full=$((eighths / 8))
+    rest=$((eighths % 8))
+    start=$full
+    out+=$'\033[36m'
+    for ((i = 0; i < full; i++)); do out+="█"; done
+    if ((full < width && rest > 0)); then out+="${parts[rest]}"; start=$((full + 1)); fi
+    out+=$'\033[2m'
+    for ((i = start; i < width; i++)); do out+="·"; done
+    out+=$'\033[0m'
     printf '%s' "$out"
 }
 
@@ -274,6 +326,9 @@ stage() {
     STAGE_MSG=$1
     STAGE_MODE=${2:-}
     STAGE_START=$SECONDS
+    PROG_PCT=0
+    PROG_TEXT=""
+    if [[ "$STAGE_MODE" == packages ]] && ((!DRY_RUN)); then DL_BASE=$(cache_bytes); fi
     log "==> [$STAGE_N/$STAGE_TOTAL] $1"
     if ((DRY_RUN)); then
         printf '\n==> [%d/%d] %s\n' "$STAGE_N" "$STAGE_TOTAL" "$1" >&2
@@ -287,17 +342,18 @@ stage() {
                 [[ "$cols" =~ ^[0-9]+$ ]] && ((cols >= 40)) || cols=80
                 t=$((SECONDS - start))
                 clock=$(printf '%d:%02d' "$((t / 60))" "$((t % 60))")
-                progress=""
-                [[ "$STAGE_MODE" == packages ]] && progress=$(packages_progress)
-                if [[ -n "$progress" ]]; then
+                ready=0
+                [[ "$STAGE_MODE" == packages ]] && packages_progress && ready=1
+                if ((ready)); then
                     head=$(printf '  [%d/%d] %s  %s %3d%%  %s' "$STAGE_N" "$STAGE_TOTAL" "$STAGE_MSG" \
-                        "$(bar "${progress%%$'\t'*}")" "${progress%%$'\t'*}" "$clock")
-                    last=${progress#*$'\t'}
+                        "$(bar "$PROG_PCT")" "$PROG_PCT" "$clock")
+                    last=$PROG_TEXT
                 else
                     head=$(printf '  [%d/%d] %s %s %s' "$STAGE_N" "$STAGE_TOTAL" "$STAGE_MSG" "${frames:i:1}" "$clock")
                     last=$(tail -c 400 "$LOG" 2>/dev/null | tr '\r' '\n' | sed '/^[[:space:]]*$/d' | tail -n1 | tr -cd '[:print:]')
                 fi
-                room=$((cols - ${#head} - 4))
+                plain=$(sed $'s/\x1b\\[[0-9;]*m//g' <<<"$head")
+                room=$((cols - ${#plain} - 4))
                 if ((room > 10)); then last=${last:0:room}; else last=""; fi
                 printf '\r\033[K%s  \033[2m%s\033[0m' "$head" "$last" >&2
                 i=$(((i + 1) % 4))
