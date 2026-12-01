@@ -45,10 +45,20 @@ tooltip label { color: @text; }
 #tray, #custom-tray-toggle, #idle_inhibitor, #custom-notif, #bluetooth, #network, #pulseaudio {
   padding: 0 9px;
   color: @text_dim;
+  transition: background 150ms ease, color 150ms ease;
 }
 #pulseaudio { padding-right: 14px; }
+#idle_inhibitor:hover, #custom-notif:hover, #bluetooth:hover, #network:hover, #pulseaudio:hover {
+  background: alpha(@text, 0.06);
+  color: @text_bright;
+}
 #idle_inhibitor.activated { color: @warn; }
+#custom-notif.notification, #custom-notif.inhibited-notification { color: @accent; }
+#custom-notif.dnd-notification, #custom-notif.dnd-none,
+#custom-notif.dnd-inhibited-notification, #custom-notif.dnd-inhibited-none { color: @text_faint; }
+#network.disconnected { color: @error; }
 #custom-tray-toggle { color: @text_faint; }
 #custom-tray-toggle:hover { color: @text; }
 #pulseaudio.muted, #bluetooth.off { color: @text_faint; }
 #tray > .needs-attention { color: @accent; }
+window#waybar.empty #window { margin: 0; padding: 0; }

@@ -39,20 +39,28 @@ tooltip label { color: @text; }
 #clock.time { color: @text; }
 
 /* each right-hand module is a cell with a divider */
-#custom-tray-toggle, #tray, #idle_inhibitor, #custom-notif, #bluetooth, #network, #pulseaudio, #custom-agent-usage {
+#custom-tray-toggle, #tray, #idle_inhibitor, #custom-notif, #bluetooth, #network, #pulseaudio, #custom-agent-usage, #custom-streamers {
   color: @text;
   border-left: 2px solid @border;
   padding: 0 10px;
   margin: 0;
 }
 #custom-tray-toggle { color: @text_dim; padding: 0 8px; }
-#custom-tray-toggle:hover { background: @bg_alt; color: @text; }
+#custom-tray-toggle:hover, #idle_inhibitor:hover, #custom-notif:hover, #bluetooth:hover, #network:hover, #pulseaudio:hover {
+  background: @bg_alt;
+  color: @text;
+}
 #idle_inhibitor.activated { background: @warn; color: @text_bright; }
+#custom-notif.notification, #custom-notif.inhibited-notification { color: @accent; }
+#custom-notif.dnd-notification, #custom-notif.dnd-none,
+#custom-notif.dnd-inhibited-notification, #custom-notif.dnd-inhibited-none { color: @text_faint; }
+#network.disconnected { color: @error; }
 #pulseaudio.muted, #bluetooth.off { color: @text_faint; }
 
-#custom-agent-usage { background: transparent; border-radius: 0; }
-#custom-agent-usage:hover { background: @bg_alt; }
+#custom-agent-usage, #custom-streamers { background: transparent; border-radius: 0; }
+#custom-agent-usage:hover, #custom-streamers:hover { background: @bg_alt; }
 #custom-agent-usage.warning  { background: @warn;  color: @text_bright; }
-#custom-agent-usage.critical { background: @error; color: @on_accent; }
-#custom-agent-usage.stale, #custom-agent-usage.empty { background: transparent; color: @text_faint; }
+#custom-agent-usage.critical, #custom-streamers.live { background: @error; color: @on_accent; }
+#custom-agent-usage.stale, #custom-agent-usage.empty,
+#custom-streamers.stale, #custom-streamers.empty { background: transparent; color: @text_faint; }
 window#waybar.empty #window { margin: 0; padding: 0; }

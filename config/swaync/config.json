@@ -1,15 +1,30 @@
 {
   "positionX": "right",
   "positionY": "top",
+  "layer": "overlay",
+  "control-center-layer": "top",
+  "layer-shell": true,
+  "cssPriority": "user",
   "control-center-margin-top": 8,
+  "control-center-margin-bottom": 10,
   "control-center-margin-right": 10,
   "control-center-width": 380,
   "notification-window-width": 360,
+  "notification-icon-size": 44,
+  "notification-body-image-height": 120,
+  "notification-body-image-width": 240,
   "timeout": 6,
+  "timeout-low": 4,
   "timeout-critical": 0,
-  "widgets": ["title", "dnd", "notifications"],
+  "fit-to-screen": true,
+  "keyboard-shortcuts": true,
+  "image-visibility": "when-available",
+  "transition-time": 180,
+  "hide-on-action": true,
+  "widgets": ["title", "dnd", "notifications", "mpris"],
   "widget-config": {
     "title": { "text": "Notifications", "clear-all-button": true, "button-text": "clear" },
-    "dnd": { "text": "Do not disturb" }
+    "dnd": { "text": "Do not disturb" },
+    "mpris": { "image-size": 64, "image-radius": 8 }
   }
 }

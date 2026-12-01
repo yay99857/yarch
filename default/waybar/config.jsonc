@@ -15,7 +15,17 @@
   },
   "hyprland/window": {
     "format": "{class}",
-    "rewrite": { "com.mitchellh.ghostty": "Ghostty", "(.*)": "$1" },
+    "max-length": 40,
+    "rewrite": {
+      "com.mitchellh.ghostty": "Ghostty",
+      "firefox": "Firefox",
+      "org.gnome.Nautilus": "Files",
+      "thunar": "Thunar",
+      "dolphin": "Dolphin",
+      "code": "VS Code",
+      "chromium": "Chromium",
+      "(.*)": "$1"
+    },
     "separate-outputs": true
   },
 
@@ -44,10 +54,10 @@
     "tooltip": false,
     "format": "{icon}",
     "format-icons": {
-      "notification": "󰂚<span foreground='#eba0b3'><sup></sup></span>",
+      "notification": "󰂚<sup>•</sup>",
       "none": "󰂜",
       "dnd-notification": "󰂛", "dnd-none": "󰂛",
-      "inhibited-notification": "󰂚", "inhibited-none": "󰂜",
+      "inhibited-notification": "󰂚<sup>•</sup>", "inhibited-none": "󰂜",
       "dnd-inhibited-notification": "󰂛", "dnd-inhibited-none": "󰂛"
     },
     "return-type": "json",
@@ -69,7 +79,9 @@
     "format-wifi": "󰤨",
     "format-ethernet": "󰈀",
     "format-disconnected": "󰤭",
-    "tooltip-format": "{ifname}  {ipaddr}\n {bandwidthDownBytes}   {bandwidthUpBytes}",
+    "tooltip-format-wifi": "{essid} ({signalStrength}%)  {ipaddr}\n {bandwidthDownBytes}   {bandwidthUpBytes}",
+    "tooltip-format-ethernet": "{ifname}  {ipaddr}\n {bandwidthDownBytes}   {bandwidthUpBytes}",
+    "tooltip-format-disconnected": "Disconnected",
     "on-click": "ghostty --class=dev.yarch.wifi -e nmtui-connect",
     "interval": 3
   },
@@ -77,7 +89,11 @@
     "format": "{icon} {volume}%",
     "format-muted": "󰝟",
     "format-icons": { "default": ["󰕿", "󰖀", "󰕾"] },
+    "tooltip-format": "{desc} · {volume}%",
+    "scroll-step": 2,
     "on-click": "pavucontrol",
-    "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+    "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    "on-scroll-up": "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 2%+",
+    "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-"
   }
 }
