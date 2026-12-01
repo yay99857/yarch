@@ -42,6 +42,5 @@ unzip
 # safe trash, and persistent terminal sessions.
 jq
 git-delta
-tlrc
 trash-cli
 tmux
