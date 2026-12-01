@@ -20,7 +20,15 @@ tooltip {
 }
 tooltip label { color: @text; }
 
-#workspaces { margin-left: 8px; }
+#custom-yarch-menu {
+  padding: 0 10px 0 12px;
+  color: @accent;
+  font-size: 15px;
+  transition: background 150ms ease;
+}
+#custom-yarch-menu:hover { background: alpha(@text, 0.06); color: @text_bright; }
+
+#workspaces { margin-left: 4px; }
 #workspaces button {
   padding: 0 8px;
   margin: 0;

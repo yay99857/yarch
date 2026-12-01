@@ -4,10 +4,16 @@
   "height": 30,
   "spacing": 0,
 
-  "modules-left": ["hyprland/workspaces", "hyprland/window"],
+  "modules-left": ["custom/yarch-menu", "hyprland/workspaces", "hyprland/window"],
   "modules-center": ["clock#date", "clock#time"],
   "modules-right": ["group/tray-drawer", "custom/notif", "bluetooth", "network", "pulseaudio"],
 
+  "custom/yarch-menu": {
+    "format": "▲",
+    "tooltip-format": "App menu  (SUPER+Space)",
+    "on-click": "fuzzel --config ~/.local/state/yarch/fuzzel/fuzzel.ini",
+    "on-click-right": "yarch menu"
+  },
   "hyprland/workspaces": {
     "format": "{name}",
     "on-click": "activate",
