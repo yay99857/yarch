@@ -55,7 +55,7 @@ before = "pulseaudio"         # optional anchor: place the module before this on
 
 - **description** is a single line. Keep it short: it is the only thing most users read.
 - **packages** lists what the plugin needs beyond the base system. `yarch plugin add`
-  installs them with paru, and `yarch doctor` reports them when they are missing.
+  installs them with yay, and `yarch doctor` reports them when they are missing.
 - **bin** names files in `bin/`. Each one is linked into `~/.local/bin`, so it can be run
   from a terminal too. Scripts that are only used by waybar, through `@plugin@`, do not need
   to be listed.
@@ -243,7 +243,7 @@ platform from the list.
   waybar runs it again at its next `interval`. Use `pkill -RTMIN+N waybar` to force it.
 - **A Hyprland bind or window rule does nothing.** Run `hyprctl configerrors`, and check the
   file with `Hyprland --verify-config -c ~/.config/hypr/hyprland.lua` before reloading.
-- **`yarch doctor` reports a missing package.** Install it with paru, then run `yarch doctor`
+- **`yarch doctor` reports a missing package.** Install it with yay, then run `yarch doctor`
   again.
 - **You changed `plugin.toml` or `waybar.jsonc`.** Run `yarch apply`. Only scripts can be
   changed without it.

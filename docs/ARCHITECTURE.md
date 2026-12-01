@@ -149,7 +149,7 @@ A few things are offered in the Yarch menu and stay out of the base:
 
 - **Recommended apps, by category.** `install/apps.apps` lists them (`category | id | name |
   sources | actions | description`). `yarch apps list|add|menu` reads it; sources are tried
-  in order: an official repository package, an AUR package (paru is bootstrapped when it is
+  in order: an official repository package, an AUR package (yay is bootstrapped when it is
   missing), or an ArtCraft GitHub release. The menu (SUPER+ALT+Space, "Install apps") asks
   for a category first, then for the app. Nothing is installed unless it is chosen.
 - **ArtCraft.** Only the launcher is recommended in the menu; it installs, updates and

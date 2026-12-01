@@ -99,7 +99,7 @@ Antigravity), communication (Discord), media (Spotify), browsers (Brave) and sys
 base. `yarch apps list` prints the same catalogue and `yarch apps add <id>` installs one
 from a terminal. The catalogue is [install/apps.apps](install/apps.apps): each app names
 the source that fits it (an official package, an AUR package, or an ArtCraft release), and
-paru is bootstrapped when an AUR package is chosen and no helper exists. Nothing needs a
+yay is bootstrapped when an AUR package is chosen and no helper exists. Nothing needs a
 separate install script.
 
 [ArtCraft](https://github.com/storytold) is a family of open-source creative apps (photo,

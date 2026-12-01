@@ -1,4 +1,4 @@
-# AUR: bootstrap paru (from paru-bin) when no helper exists, then install aur.packages.
+# AUR: bootstrap yay (from yay-bin) when no helper exists, then install aur.packages.
 
 # The ISO installer (YARCH_USER_ONLY=1) has already done this as root, from packages.
 if [[ ${YARCH_USER_ONLY:-0} == 1 ]]; then
@@ -18,25 +18,19 @@ if ((${#missing[@]} == 0)); then
     exit 0
 fi
 
-helper=""
-for h in paru yay; do
-    if command -v "$h" >/dev/null; then helper=$h; break; fi
-done
-
-if [[ -z $helper ]]; then
+if ! command -v yay >/dev/null; then
     mapfile -t tools < <(missing_packages base-devel git)
     if ((${#tools[@]})); then
-        say "building paru-bin needs: ${tools[*]}"
+        say "building yay-bin needs: ${tools[*]}"
         as_root pacman -Syu --needed --noconfirm "${tools[@]}"
     fi
-    build="${XDG_CACHE_HOME:-$HOME/.cache}/yarch/paru-bin"
-    say "no AUR helper found: building paru-bin in $build"
+    build="${XDG_CACHE_HOME:-$HOME/.cache}/yarch/yay-bin"
+    say "no AUR helper found: building yay-bin in $build"
     run rm -rf "$build"
-    run git clone --depth 1 https://aur.archlinux.org/paru-bin.git "$build"
+    run git clone --depth 1 https://aur.archlinux.org/yay-bin.git "$build"
     run bash -c 'cd "$1" && makepkg -si --noconfirm' makepkg "$build"
     run rm -rf "$build"
-    helper=paru
 fi
 
-say "installing with $helper: ${missing[*]}"
-run "$helper" -S --needed --noconfirm "${missing[@]}"
+say "installing with yay: ${missing[*]}"
+run yay -S --needed --noconfirm "${missing[@]}"
