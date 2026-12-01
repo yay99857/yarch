@@ -13,7 +13,7 @@ yarch() {
     env -u WAYLAND_DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE \
         HOME="$home" YARCH_PATH="$root" XDG_CONFIG_HOME="$home/.config" \
         XDG_STATE_HOME="$home/.local/state" XDG_DATA_HOME="$home/.local/share" \
-        XDG_CACHE_HOME="$home/.cache" "$root/bin/yarch" "$@"
+        XDG_CACHE_HOME="$home/.cache" "${YARCH_BIN:-$root/bin/yarch}" "$@"
 }
 
 python3 -m py_compile "$root/bin/yarch"
@@ -36,6 +36,18 @@ for plugin in $(yarch plugin list | awk '{print $2}'); do
     grep -qx "$plugin" "$home/.config/yarch/plugins.txt" || yarch plugin add "$plugin" --no-reload > /dev/null
 done
 yarch doctor > /dev/null || { echo "doctor failed with every plugin enabled"; yarch doctor; exit 1; }
+# doctor finds an undefined name without running it (the bug that once broke login)
+rm -rf "$home/broken" && mkdir -p "$home/broken" && cp -r "$root/bin" "$home/broken/"
+printf '\ndef _probe():\n    return in_session()\n' >> "$home/broken/bin/yarch_cli/themes.py"
+if YARCH_BIN="$home/broken/bin/yarch" yarch doctor > "$home/doctor.out" 2>&1; then echo "doctor missed an undefined name"; exit 1; fi
+grep -q "'in_session', which is not defined" "$home/doctor.out"
+# a failing login step is logged, and doctor reports it
+( export HOME="$home" YARCH_PATH="$root" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
+    XDG_DATA_HOME="$home/.local/share" XDG_CACHE_HOME="$home/.cache"
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from yarch_cli.apply import logged; logged("probe", lambda: 1 / 0)' "$root/bin" )
+grep -q 'ZeroDivisionError' "$home/.local/state/yarch/session.log"
+if yarch doctor > /dev/null 2>&1; then echo "doctor ignored a failed login step"; exit 1; fi
+rm -f "$home/.local/state/yarch/session.log"
 yarch migrate --seed
 [ -z "$(yarch migrate --pending)" ]
 if command -v Hyprland > /dev/null; then
