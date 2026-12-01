@@ -38,7 +38,7 @@ chezmoi
 man-db
 unzip
 
-# Everyday CLI utilities: JSON inspection, readable diffs, quick command examples,
+# Everyday CLI utilities: JSON inspection, readable diffs,
 # safe trash, and persistent terminal sessions.
 jq
 git-delta
