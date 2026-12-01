@@ -37,3 +37,11 @@ chezmoi
 # Basics a fresh Arch install may lack.
 man-db
 unzip
+
+# Everyday CLI utilities: JSON inspection, readable diffs, quick command examples,
+# safe trash, and persistent terminal sessions.
+jq
+git-delta
+tlrc
+trash-cli
+tmux

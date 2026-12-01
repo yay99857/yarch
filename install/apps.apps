@@ -6,7 +6,7 @@
 #
 #   sources  space-separated, tried in order; the first one that works installs the app:
 #              repo:<package>[,<package>...]   official repository packages
-#              aur:<package>                   an AUR package (paru/yay, bootstrapped when missing)
+#              aur:<package>                   an AUR package (yay, bootstrapped when missing)
 #              artcraft:<id>                   an ArtCraft GitHub release (see install/artcraft.apps)
 #   actions  comma-separated, run after the install (leave empty when there is none):
 #              service:<unit>   systemctl enable --now <unit>
@@ -27,3 +27,4 @@ Communication | discord         | Discord            | repo:discord             
 Media       | spotify           | Spotify            | repo:spotify-launcher aur:spotify    | | Music streaming client
 Browsers    | brave             | Brave              | aur:brave-bin                        | | Privacy-focused Chromium browser
 System      | docker            | Docker             | repo:docker,docker-compose           | service:docker.socket,group:docker | Containers and Docker Compose
+System      | bitwarden         | Bitwarden          | repo:bitwarden aur:bitwarden-bin     | | Open-source password manager
