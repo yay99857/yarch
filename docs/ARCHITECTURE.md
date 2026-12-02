@@ -56,6 +56,7 @@ pkg/                   PKGBUILDs for the [yarch] pacman repository and its build
   yarch-system/files/  distribution identity, yarch-snapshot, zram (see "The system side")
 registry/              plugin registry: registry.json + validator + submission guide
 agents/claude/skills/  Claude Code skills written to ~/.claude/skills by `yarch agents`
+tooling/               maintainer tooling (the DSH agent plugin); not shipped to users
 docs/
 ```
 

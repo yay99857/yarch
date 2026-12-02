@@ -1,0 +1,3 @@
+- insert:
+    - id: yarch-maintainer
+      name: '@local/yarch-maintainer'

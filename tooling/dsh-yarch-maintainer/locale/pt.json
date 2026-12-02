@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Mantenedor do Yarch",
+    "description": "Mantenha a distribui\u00e7\u00e3o yarch pelo chat e em Configura\u00e7\u00f5es \u2192 Yarch: inspecione o checkout e o estado do git, rode as verifica\u00e7\u00f5es offline de manifestos, registro e testes, valide ou crie um plugin ou tema interno e leia o guia. Somente leitura, exceto ao criar arquivos, e nunca sobrescreve sem force."
+  }
+}

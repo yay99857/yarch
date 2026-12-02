@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Yarch maintainer",
+    "description": "Maintain the yarch distribution from chat and from Settings \u2192 Yarch: inspect the checkout and git state, run the offline manifest, registry and test checks, validate or scaffold a built-in plugin or theme, and read the playbook. Read-only unless you scaffold, and scaffolding never overwrites without force."
+  }
+}
