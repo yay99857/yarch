@@ -2081,10 +2081,11 @@ else
         "$TARGET/etc/default/grub"
     # A menu with a timer, os-prober on (it is what puts Windows in the menu) and one
     # entry per kernel instead of grub-mkconfig's "Advanced options" submenu with a
-    # recovery copy beside it. The helper sets the same keys, so an install repaired later
-    # ends up with the same short menu.
+    # recovery copy beside it. GRUB 2.16 would also add one "EFI BootNext" row per
+    # firmware entry, which duplicates the firmware menu; keep that off. The helper sets
+    # the same keys, so an install repaired later ends up with the same short menu.
     for kv in GRUB_TIMEOUT=5 GRUB_TIMEOUT_STYLE=menu GRUB_DISABLE_OS_PROBER=false \
-        GRUB_DISABLE_SUBMENU=y GRUB_DISABLE_RECOVERY=true; do
+        GRUB_DISABLE_SUBMENU=y GRUB_DISABLE_RECOVERY=true GRUB_DISABLE_BOOTNEXT=true; do
         key=${kv%%=*}
         if grep -q "^#\?$key=" "$TARGET/etc/default/grub"; then
             run sed -i "s|^#\?$key=.*|$kv|" "$TARGET/etc/default/grub"

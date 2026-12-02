@@ -155,7 +155,8 @@ lists. `yarch-install --plain` asks the same things as plain text.
 7. Initramfs with the systemd hooks (`sd-vconsole`, `sd-encrypt`), `/etc/kernel/cmdline`
    (`root=... rootflags=subvol=@ rw`, plus `rd.luks.name=<uuid>=root` when encrypted) and
    the boot loader: systemd-boot with one entry ("Yarch"), or GRUB with one "Yarch" entry
-   per kernel (`GRUB_DISABLE_SUBMENU=y`, `GRUB_DISABLE_RECOVERY=true`), a menu timeout of
+   per kernel (`GRUB_DISABLE_SUBMENU=y`, `GRUB_DISABLE_RECOVERY=true`,
+   `GRUB_DISABLE_BOOTNEXT=true`), a menu timeout of
    5 s, "UEFI Firmware Settings", Windows from os-prober (plus a chainload entry on the ESP
    when os-prober cannot read a hibernated Windows) and the "Yarch snapshots" submenu.
 8. Runs the per-user steps of `install/all.sh` as the new user (`YARCH_USER_ONLY=1`: seed

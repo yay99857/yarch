@@ -36,6 +36,10 @@ set_grub GRUB_DISABLE_RECOVERY true
 set_grub GRUB_DISABLE_OS_PROBER false
 set_grub GRUB_TIMEOUT_STYLE menu
 set_grub GRUB_TIMEOUT 5
+# GRUB 2.16 lists every firmware entry as a top-level "EFI BootNext" item. Those
+# duplicate the firmware menu (and include stale entries), turning a short menu into a
+# confusing list; the firmware key still reaches the same targets.
+set_grub GRUB_DISABLE_BOOTNEXT true
 
 if ! grub-mkconfig -o /boot/grub/grub.cfg; then
     echo "yarch: warning: grub-mkconfig failed; the boot menu was left as it was" >&2
