@@ -3,8 +3,12 @@
   "logo": {
     "type": "file",
     "source": "~/.config/fastfetch/logo.txt",
-    "color": { "1": "cyan" },
-    "padding": { "top": 1, "left": 1, "right": 4 }
+    "color": {
+      "1": "39",
+      "2": "38;2;106;214;232",
+      "3": "38;2;88;146;242"
+    },
+    "padding": { "top": 0, "left": 1, "right": 4 }
   },
   "display": {
     "separator": "  ",

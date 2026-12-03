@@ -158,6 +158,7 @@ hl.window_rule({
 })
 
 hl.window_rule({ name = "float-wifi", match = { class = "^dev\\.yarch\\.wifi$" }, float = true, center = true, size = { 640, 460 } })
+hl.window_rule({ name = "float-wallpaper", match = { class = "^dev\\.yarch\\.wallpaper$" }, float = true, center = true, size = { 1040, 660 } })
 
 hl.layer_rule({ name = "blur-bar",    match = { namespace = "^waybar$" },        blur = true, ignore_alpha = 0.3 })
 hl.layer_rule({ name = "blur-notify", match = { namespace = "^swaync-.*$" },     blur = true, ignore_alpha = 0.3 })
@@ -165,77 +166,93 @@ hl.layer_rule({ name = "blur-menu",   match = { namespace = "^launcher$" },     
 
 -- ── binds ────────────────────────────────────
 local mod = "SUPER"
-local function bind(keys, dsp, opts) hl.bind(mod .. " + " .. keys, dsp, opts) end
+local function bind(keys, dsp, desc, opts)
+    local o = {}
+    if type(desc) == "table" then
+        for k, v in pairs(desc) do o[k] = v end
+    else
+        if opts then for k, v in pairs(opts) do o[k] = v end end
+        if desc then o.desc = desc end
+    end
+    hl.bind(mod .. " + " .. keys, dsp, o)
+end
 local exec = hl.dsp.exec_cmd
 
-bind("Return",         exec(terminal))
-bind("Space",          exec(menu))
-bind("D",              exec(menu))
-bind("E",              exec(files))
-bind("B",              exec(browser))
-bind("Q",              hl.dsp.window.close())
-bind("F",              hl.dsp.window.fullscreen({ mode = "fullscreen" }))
-bind("SHIFT + M",      hl.dsp.window.fullscreen({ mode = "maximized" }))
-bind("N",              exec(terminal .. " --class=dev.yarch.wifi -e nmtui-connect")) -- wifi
-bind("M",              exec("blueman-manager"))                                    -- bluetooth
-bind("SHIFT + V",      hl.dsp.window.float({ action = "toggle" })) -- SUPER+V is clipboard history (yarch plugin)
-bind("P",              hl.dsp.window.pseudo())
-bind("J",              hl.dsp.layout("togglesplit"))
-bind("SHIFT + N",      exec("swaync-client -t -sw"))
-bind("ALT + Space",    exec(yarch .. "menu"))  -- theme, wallpaper, apps, update
-bind("T",              exec(yarch .. "theme menu"))
-bind("SHIFT + T",      exec(yarch .. "theme next"))
-bind("W",              exec(yarch .. "wallpaper next"))
-bind("SHIFT + W",      exec(yarch .. "wallpaper menu"))
-bind("period",         exec("hyprpicker -a"))
-bind("Escape",         exec("loginctl lock-session"))
-bind("SHIFT + E",      hl.dsp.exit())
+bind("Return",         exec(terminal),                                          "Open terminal")
+bind("Space",          exec(menu),                                              "App launcher")
+bind("D",              exec(menu),                                              "App launcher")
+bind("E",              exec(files),                                             "Open file manager")
+bind("B",              exec(browser),                                           "Open browser")
+bind("Q",              hl.dsp.window.close(),                                   "Close active window")
+bind("F",              hl.dsp.window.fullscreen({ mode = "fullscreen" }),       "Toggle fullscreen")
+bind("SHIFT + M",      hl.dsp.window.fullscreen({ mode = "maximized" }),        "Toggle maximize")
+bind("N",              exec(terminal .. " --class=dev.yarch.wifi -e nmtui-connect"), "Wi-Fi manager")
+bind("M",              exec("blueman-manager"),                                 "Bluetooth manager")
+bind("SHIFT + V",      hl.dsp.window.float({ action = "toggle" }),              "Toggle floating window")
+bind("P",              hl.dsp.window.pseudo(),                                  "Toggle pseudo-tiling")
+bind("J",              hl.dsp.layout("togglesplit"),                            "Toggle split direction")
+bind("SHIFT + N",      exec("swaync-client -t -sw"),                            "Toggle notification center")
+bind("ALT + Space",    exec(yarch .. "menu"),                                   "Open Yarch menu")
+bind("slash",          exec(yarch .. "keybinds"),                               "Search keybinds")
+bind("T",              exec(yarch .. "theme menu"),                             "Choose theme")
+bind("SHIFT + T",      exec(yarch .. "theme next"),                             "Next theme")
+bind("W",              exec(yarch .. "wallpaper next"),                         "Next wallpaper")
+bind("SHIFT + W",      exec(yarch .. "wallpaper menu"),                         "Visual wallpaper picker")
+bind("period",         exec("hyprpicker -a"),                                   "Pick colour from screen")
+bind("Escape",         exec("loginctl lock-session"),                           "Lock screen")
+bind("SHIFT + E",      exec(yarch .. "power"),                                  "Power menu")
 bind("SHIFT + R",      function()
     hl.dispatch(hl.dsp.reload_config())
     hl.dispatch(exec(yarch .. "bar restart"))
-end)
+end, "Reload Hyprland and topbar")
 
 -- screenshots
 local shot = "grim -g \"$(slurp -d)\" - | satty -f - --copy-command wl-copy --early-exit"
-hl.bind("Print",         exec(shot))
-hl.bind("SHIFT + Print", exec("grim - | wl-copy"))
-bind("SHIFT + S",        exec(shot))
+hl.bind("Print",         exec(shot),                 { desc = "Screenshot region (annotate)" })
+hl.bind("SHIFT + Print", exec("grim - | wl-copy"),   { desc = "Screenshot full screen (copy)" })
+bind("SHIFT + S",        exec(shot),                 "Screenshot region (annotate)")
 
 -- focus / move / resize
 local dirs = { left = "left", right = "right", up = "up", down = "down", H = "left", L = "right", K = "up" }
 for key, d in pairs(dirs) do
-    bind(key, hl.dsp.focus({ direction = d }))
+    bind(key, hl.dsp.focus({ direction = d }), "Focus window " .. d)
 end
 for _, d in ipairs({ "left", "right", "up", "down" }) do
-    bind("SHIFT + " .. d, hl.dsp.window.move({ direction = d }))
+    bind("SHIFT + " .. d, hl.dsp.window.move({ direction = d }), "Move window " .. d)
 end
-local rs = { left = { -40, 0 }, right = { 40, 0 }, up = { 0, -40 }, down = { 0, 40 } }
+local rs = {
+    left  = { -40, 0,   "Resize window narrower" },
+    right = {  40, 0,   "Resize window wider" },
+    up    = {  0, -40,  "Resize window shorter" },
+    down  = {  0,  40,  "Resize window taller" },
+}
 for key, v in pairs(rs) do
-    bind("CTRL + " .. key, hl.dsp.window.resize({ x = v[1], y = v[2], relative = true }), { repeating = true })
+    bind("CTRL + " .. key, hl.dsp.window.resize({ x = v[1], y = v[2], relative = true }), v[3], { repeating = true })
 end
 
 -- workspaces
 for i = 1, 9 do
-    bind(tostring(i),              hl.dsp.focus({ workspace = i }))
-    bind("SHIFT + " .. tostring(i), hl.dsp.window.move({ workspace = i }))
+    bind(tostring(i),              hl.dsp.focus({ workspace = i }), "Switch to workspace " .. i)
+    bind("SHIFT + " .. tostring(i), hl.dsp.window.move({ workspace = i }), "Move window to workspace " .. i)
 end
-bind("grave",          hl.dsp.workspace.toggle_special("scratch"))
-bind("SHIFT + grave",  hl.dsp.window.move({ workspace = "special:scratch" }))
-bind("mouse_down",     hl.dsp.focus({ workspace = "e+1" }))
-bind("mouse_up",       hl.dsp.focus({ workspace = "e-1" }))
+bind("grave",          hl.dsp.workspace.toggle_special("scratch"),        "Toggle scratchpad")
+bind("SHIFT + grave",  hl.dsp.window.move({ workspace = "special:scratch" }), "Move window to scratchpad")
+bind("mouse_down",     hl.dsp.focus({ workspace = "e+1" }),               "Next workspace")
+bind("mouse_up",       hl.dsp.focus({ workspace = "e-1" }),               "Previous workspace")
 
 -- mouse
-bind("mouse:272", hl.dsp.window.drag(),   { mouse = true })
-bind("mouse:273", hl.dsp.window.resize(), { mouse = true })
+bind("mouse:272", hl.dsp.window.drag(),   { mouse = true, desc = "Move window (mouse)" })
+bind("mouse:273", hl.dsp.window.resize(), { mouse = true, desc = "Resize window (mouse)" })
 
--- media / volume
-local media = { locked = true, repeating = true }
-hl.bind("XF86AudioRaiseVolume", exec("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), media)
-hl.bind("XF86AudioLowerVolume", exec("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      media)
-hl.bind("XF86AudioMute",        exec("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true })
-hl.bind("XF86AudioPlay",        exec("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioNext",        exec("playerctl next"),       { locked = true })
-hl.bind("XF86AudioPrev",        exec("playerctl previous"),   { locked = true })
+-- media / volume / brightness (OSD via swaync)
+hl.bind("XF86AudioRaiseVolume",  exec(yarch .. "osd volume +5%"),     { locked = true, repeating = true, desc = "Volume up (+5%)" })
+hl.bind("XF86AudioLowerVolume",  exec(yarch .. "osd volume -5%"),     { locked = true, repeating = true, desc = "Volume down (-5%)" })
+hl.bind("XF86AudioMute",         exec(yarch .. "osd volume mute"),    { locked = true, desc = "Mute / unmute audio" })
+hl.bind("XF86MonBrightnessUp",   exec(yarch .. "osd brightness +5%"), { locked = true, repeating = true, desc = "Brightness up (+5%)" })
+hl.bind("XF86MonBrightnessDown", exec(yarch .. "osd brightness -5%"), { locked = true, repeating = true, desc = "Brightness down (-5%)" })
+hl.bind("XF86AudioPlay",         exec("playerctl play-pause"),        { locked = true, desc = "Media play / pause" })
+hl.bind("XF86AudioNext",         exec("playerctl next"),              { locked = true, desc = "Next media track" })
+hl.bind("XF86AudioPrev",         exec("playerctl previous"),          { locked = true, desc = "Previous media track" })
 
 -- ── theme and plugins (yarch) ────────────────
 -- Generated by `yarch apply`: the active theme's hypr.lua and that of each enabled plugin.

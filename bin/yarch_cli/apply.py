@@ -251,10 +251,11 @@ WELCOME = """
   SUPER + B          browser               SUPER + SHIFT + 1..9   move window there
   SUPER + E          files                 SUPER + F          fullscreen
   SUPER + N          Wi-Fi                 SUPER + M          Bluetooth
-  SUPER + T          theme menu            SUPER + W          next wallpaper
-  SUPER + ALT + Space   the Yarch menu: themes, apps, update
-  SUPER + Escape     lock
-  SUPER + SHIFT + S  screenshot            SUPER + SHIFT + E  log out
+  SUPER + T          theme menu            SUPER + SHIFT + T  next theme
+  SUPER + W          next wallpaper        SUPER + SHIFT + W  wallpaper picker
+  SUPER + /          search keybinds       SUPER + ALT + Space  Yarch menu
+  SUPER + Escape     lock                  SUPER + SHIFT + E  power menu
+  SUPER + SHIFT + S  screenshot
 
   yarch update            update the system (a snapshot is taken first)
   yarch-snapshot list     snapshots; each one is also in the boot menu
@@ -276,21 +277,6 @@ def cmd_welcome(args):
             input("  Press Enter to close. ")
         except (EOFError, KeyboardInterrupt):
             pass
-
-
-def cmd_menu(args):
-    """The Yarch menu (SUPER+ALT+Space): the things worth reaching without a terminal."""
-    entries = {
-        "Theme": lambda: cmd_theme(argparse.Namespace(action="menu", name=None)),
-        "Wallpaper": lambda: cmd_wallpaper(argparse.Namespace(action="menu", file=None)),
-        "Install apps  ·  recommended apps, by category": lambda: cmd_apps(
-            argparse.Namespace(action="menu", apps=[])),
-        "Update  ·  the whole system, with a snapshot first": lambda: in_terminal("update"),
-        "Key binds  ·  the welcome sheet": lambda: in_terminal("welcome"),
-    }
-    choice = fuzzel("yarch  ", "", list(entries))
-    if choice in entries:
-        entries[choice]()
 
 
 SESSION_LOG = STATE / "session.log"

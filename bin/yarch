@@ -11,15 +11,18 @@ other apps actually load. Nothing in ~/.config is rewritten.
   yarch plugin remove <name>        disable
   yarch plugin new <name>           create a plugin skeleton
   yarch plugin update [name]        refresh plugins that came from a URL or the registry
-  yarch theme list|current|set <name>|next|menu   switch theme (bar, windows, terminal, GTK, Qt)
-  yarch wallpaper list|next|prev|menu|set <file>   switch the current theme's wallpaper
+  yarch theme list|current|set <name>|next|menu   switch theme (bar, windows, terminal, GTK, Qt, lock)
+  yarch wallpaper list|next|prev|random|menu|set <file>   switch wallpaper (visual grid or CLI)
   yarch apply                       regenerate configs and reload the desktop
   yarch session start               start wallpaper, bars and notifications (Hyprland autostart)
   yarch bar restart                 kill and restart the bars with the generated config
   yarch doctor                      check dependencies and fragments
-  yarch apps list|add <app...>|menu   recommended apps, by category (SUPER+ALT+Space, Install apps)
+  yarch apps list|add <app...>|menu   recommended apps, by category (SUPER+ALT+Space, Install)
   yarch artcraft list|add <app...|all>|menu   optional ArtCraft creative apps (GitHub releases)
-  yarch menu                        theme, wallpaper, recommended apps, update (SUPER+ALT+Space)
+  yarch menu                        hierarchical Yarch menu (SUPER+ALT+Space)
+  yarch power [lock|suspend|logout|reboot|shutdown]   power menu (SUPER+SHIFT+E)
+  yarch keybinds                    searchable live Hyprland shortcuts (SUPER+/)
+  yarch osd volume|brightness [delta]   adjust volume/brightness with OSD notification
   yarch agents [--force]            Claude Code skills and MCP servers for yarch and ArtCraft
   yarch update | migrate | hook <event> | dotfiles [git-url] | welcome | version
 """
@@ -30,8 +33,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from yarch_cli.core import Problem, cmd_hook, cmd_version, warn
-from yarch_cli.apply import cmd_apply, cmd_bar, cmd_menu, cmd_session, cmd_welcome
+from yarch_cli.apply import cmd_apply, cmd_bar, cmd_session, cmd_welcome
 from yarch_cli.apps import cmd_apps, cmd_artcraft
+from yarch_cli.desktop import cmd_keybinds, cmd_menu, cmd_osd, cmd_power
 from yarch_cli.plugins import SLOTS, cmd_add, cmd_list, cmd_new, cmd_plugin_update, cmd_remove
 from yarch_cli.system import cmd_agents, cmd_dev, cmd_doctor, cmd_dotfiles, cmd_migrate, cmd_update
 from yarch_cli.themes import cmd_theme, cmd_wallpaper
@@ -75,7 +79,15 @@ def main():
     x = sub.add_parser("agents", help="set up Claude Code skills and MCP servers")
     x.add_argument("--force", action="store_true", help="replace skills and servers that differ")
     x.set_defaults(fn=cmd_agents)
-    sub.add_parser("menu", help="the Yarch menu: theme, wallpaper, apps, update").set_defaults(fn=cmd_menu)
+    sub.add_parser("menu", help="the Yarch menu: appearance, capture, install, system").set_defaults(fn=cmd_menu)
+    x = sub.add_parser("power", help="power menu: lock, suspend, log out, reboot, shut down")
+    x.add_argument("action", nargs="?", choices=["menu", "lock", "suspend", "logout", "reboot", "shutdown"], default="menu")
+    x.set_defaults(fn=cmd_power)
+    sub.add_parser("keybinds", help="searchable list of live Hyprland shortcuts").set_defaults(fn=cmd_keybinds)
+    x = sub.add_parser("osd", help="adjust volume or brightness with an OSD notification")
+    x.add_argument("kind", choices=["volume", "brightness"])
+    x.add_argument("delta", nargs="?", help="e.g. +5%%, -5%%, or mute")
+    x.set_defaults(fn=cmd_osd)
     x = sub.add_parser("welcome", help="the key binds and commands worth knowing")
     x.add_argument("--wait", action="store_true", help="wait for Enter before returning")
     x.set_defaults(fn=cmd_welcome)
@@ -87,8 +99,10 @@ def main():
     x.add_argument("name", nargs="?")
     x.set_defaults(fn=cmd_theme)
     x = sub.add_parser("wallpaper", help="switch the current theme's wallpaper")
-    x.add_argument("action", choices=["list", "next", "prev", "menu", "set"])
+    x.add_argument("action", choices=["list", "next", "prev", "random", "menu", "set"])
     x.add_argument("name", nargs="?")
+    x.add_argument("--all", action="store_true", help="include all themes and personal wallpaper folders (menu)")
+    x.add_argument("--fuzzel", action="store_true", help="use fuzzel instead of the visual grid picker (menu)")
     x.set_defaults(fn=cmd_wallpaper)
 
     p = sub.add_parser("plugin", help="manage plugins").add_subparsers(dest="pcmd", required=True)
