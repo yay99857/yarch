@@ -1,0 +1,12 @@
+/* minimal notifications: matte surface, crisp 1px border, subtle corners. */
+.notification, .control-center {
+  background: @bg;
+  border: 1px solid @border;
+  border-radius: 6px;
+}
+.notification-action,
+.widget-title > button,
+.widget-dnd,
+.widget-mpris-player {
+  border-radius: 4px;
+}

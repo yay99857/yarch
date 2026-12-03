@@ -1,0 +1,52 @@
+/* minimal: slim flush matte bar with crisp hairline rules and calm typography. */
+* {
+  font-family: "IBM Plex Mono", "Symbols Nerd Font Mono";
+  font-size: 12px;
+  font-weight: 500;
+}
+
+window#waybar {
+  background: @bg;
+  border-bottom: 1px solid alpha(@border, 0.8);
+  color: @text;
+}
+
+tooltip {
+  background: @bg;
+  border: 1px solid @border;
+  border-radius: 6px;
+}
+
+#custom-yarch-menu {
+  padding: 0 10px 0 12px;
+  color: @accent;
+}
+
+#workspaces button {
+  padding: 0 8px;
+  color: @text_faint;
+  border-bottom: 2px solid transparent;
+}
+#workspaces button.active {
+  color: @text_bright;
+  border-bottom: 2px solid @accent;
+}
+#workspaces button:hover {
+  background: @bg_alt;
+  color: @text;
+}
+
+#window { color: @text_dim; }
+#clock.date { color: @text_dim; }
+#clock.time { color: @text_bright; font-weight: 600; }
+
+#tray, #custom-tray-toggle, #idle_inhibitor, #custom-notif, #bluetooth, #network, #pulseaudio,
+#custom-agent-usage, #custom-streamers {
+  padding: 0 8px;
+  color: @text_dim;
+}
+#idle_inhibitor:hover, #custom-notif:hover, #bluetooth:hover, #network:hover, #pulseaudio:hover,
+#custom-tray-toggle:hover, #custom-agent-usage:hover, #custom-streamers:hover {
+  background: @bg_alt;
+  color: @text_bright;
+}

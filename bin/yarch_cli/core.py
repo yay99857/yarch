@@ -67,11 +67,18 @@ HYPR_CONF = CONFIG / "hypr" / "hyprland.lua"
 THEME_FILE = USER / "theme"
 THEME_OUT = STATE / "theme.json"
 HYPR_THEME_OUT = STATE / "hypr" / "theme.lua"
+HYPRLOCK_OUT = STATE / "hypr" / "hyprlock.conf"
+STARSHIP_OUT = STATE / "starship.toml"
+BTOP_OUT = STATE / "btop" / "yarch.theme"
 WALLPAPER = STATE / "wallpaper.png"
 WALLPAPERS = STATE / "wallpapers.json"
+USER_WALLPAPERS = USER / "wallpapers"
+PICTURES_WALLPAPERS = HOME / "Pictures" / "wallpapers"
+THUMB_CACHE = CACHE / "thumbs"
+SWATCH_CACHE = CACHE / "swatches"
 FUZZEL_OUT = STATE / "fuzzel" / "fuzzel.ini"
 SWAYNC_OUT = STATE / "swaync" / "style.css"
-IMAGES = (".png", ".jpg", ".jpeg", ".webp")
+IMAGES = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 
 SLOTS = ("left", "center", "right")
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
@@ -162,10 +169,19 @@ def quiet(cmd, **kw):
         return None
 
 
-def fuzzel(prompt, placeholder, options):
-    r = subprocess.run(["fuzzel", "--config", str(FUZZEL_OUT), "--dmenu", "--prompt", prompt,
-                        "--placeholder", placeholder, "--match-mode=fzf", "--minimal-lines"],
-                       input="\n".join(options), capture_output=True, text=True)
+def fuzzel(prompt, placeholder, options, extra_args=None):
+    lines = []
+    for item in options:
+        if isinstance(item, tuple):
+            label, icon = item
+            lines.append(f"{label}\0icon\x1f{icon}" if icon else label)
+        else:
+            lines.append(item)
+    cmd = ["fuzzel", "--config", str(FUZZEL_OUT), "--dmenu", "--prompt", prompt,
+           "--placeholder", placeholder, "--match-mode=fzf", "--minimal-lines"]
+    if extra_args:
+        cmd.extend(extra_args)
+    r = subprocess.run(cmd, input="\n".join(lines), capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else ""
 
 

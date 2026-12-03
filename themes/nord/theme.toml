@@ -1,0 +1,35 @@
+description = "Nord, arctic polar night and frost blue"
+base = "minimal"
+scheme = "dark"
+wallpapers = "wallpapers"
+
+[colors]
+bg          = "#2e3440"
+bg_alt      = "#3b4252"
+view        = "#272c36"
+border      = "#4c566a"
+text        = "#d8dee9"
+text_dim    = "#a5b1c2"
+text_faint  = "#677287"
+text_bright = "#eceff4"
+accent      = "#88c0d0"
+on_accent   = "#242933"
+warn        = "#ebcb8b"
+error       = "#bf616a"
+ok          = "#a3be8c"
+track       = "#434c5e"
+shadow      = "#1c2028"
+frame       = "#88c0d0"
+frame_inactive = "#4c566a"
+desk        = "#eceff4"
+desktop     = "#242933"
+
+[terminal]
+background = "#2e3440"
+foreground = "#d8dee9"
+cursor = "#88c0d0"
+selection_background = "#434c5e"
+selection_foreground = "#eceff4"
+opacity = 1.0
+palette = ["#3b4252", "#bf616a", "#a3be8c", "#ebcb8b", "#81a1c1", "#b48ead", "#88c0d0", "#e5e9f0",
+           "#4c566a", "#bf616a", "#a3be8c", "#ebcb8b", "#81a1c1", "#b48ead", "#8fbcbb", "#eceff4"]

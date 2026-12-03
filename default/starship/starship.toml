@@ -1,0 +1,56 @@
+# minimal prompt: path  branch ≡ +n  /  ❯
+# Colours come from the active yarch theme via [palettes.yarch] in ~/.local/state/yarch/starship.toml.
+palette = "yarch"
+add_newline = true
+format = """$directory$git_branch$git_status$python$nodejs$rust$golang$cmd_duration
+$character"""
+
+[directory]
+style = "text_bright"
+truncation_length = 3
+truncate_to_repo = false
+home_symbol = "~"
+format = "[$path]($style)[$read_only]($read_only_style) "
+
+[git_branch]
+symbol = ""
+style = "text_dim"
+format = "[$branch]($style) "
+
+[git_status]
+style = "ok"
+format = "([$all_status$ahead_behind]($style) )"
+conflicted = "[!$count](error)"
+ahead = "↑$count "
+behind = "↓$count "
+diverged = "↕ "
+up_to_date = "[≡](text_dim)"
+untracked = "?$count "
+stashed = ""
+modified = "+$count "
+staged = "●$count "
+renamed = ""
+deleted = "-$count "
+
+[python]
+format = "[py $version( \\($virtualenv\\))]($style) "
+style = "text_faint"
+[nodejs]
+format = "[node $version]($style) "
+style = "text_faint"
+detect_files = ["package.json"]
+[rust]
+format = "[rs $version]($style) "
+style = "text_faint"
+[golang]
+format = "[go $version]($style) "
+style = "text_faint"
+
+[cmd_duration]
+min_time = 3000
+style = "warn"
+format = "[$duration]($style)"
+
+[character]
+success_symbol = "[❯](accent)"
+error_symbol = "[❯](error)"

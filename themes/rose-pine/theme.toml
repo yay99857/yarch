@@ -1,0 +1,35 @@
+description = "Rosé Pine, Soho vibes in muted rose, pine and gold"
+base = "modern"
+scheme = "dark"
+wallpapers = "wallpapers"
+
+[colors]
+bg          = "#191724"
+bg_alt      = "#26233a"
+view        = "#1f1d2e"
+border      = "#403d52"
+text        = "#e0def4"
+text_dim    = "#908caa"
+text_faint  = "#6e6a86"
+text_bright = "#faf4ed"
+accent      = "#ebbcba"
+on_accent   = "#191724"
+warn        = "#f6c177"
+error       = "#eb6f92"
+ok          = "#9ccfd8"
+track       = "#26233a"
+shadow      = "#0f0d17"
+frame       = "#c4a7e7"
+frame_inactive = "#403d52"
+desk        = "#e0def4"
+desktop     = "#14121d"
+
+[terminal]
+background = "#191724"
+foreground = "#e0def4"
+cursor = "#ebbcba"
+selection_background = "#403d52"
+selection_foreground = "#e0def4"
+opacity = 0.94
+palette = ["#26233a", "#eb6f92", "#31748f", "#f6c177", "#9ccfd8", "#c4a7e7", "#ebbcba", "#e0def4",
+           "#6e6a86", "#eb6f92", "#31748f", "#f6c177", "#9ccfd8", "#c4a7e7", "#ebbcba", "#e0def4"]

@@ -1,0 +1,35 @@
+description = "Catppuccin Latte, light pastel with mauve accent"
+base = "modern"
+scheme = "light"
+wallpapers = "wallpapers"
+
+[colors]
+bg          = "#eff1f5"
+bg_alt      = "#dce0e8"
+view        = "#e6e9ef"
+border      = "#bcc0cc"
+text        = "#4c4f69"
+text_dim    = "#6c6f85"
+text_faint  = "#9ca0b0"
+text_bright = "#1e1e2e"
+accent      = "#8839ef"
+on_accent   = "#eff1f5"
+warn        = "#df8e1d"
+error       = "#d20f39"
+ok          = "#40a02b"
+track       = "#ccd0da"
+shadow      = "#5c5f77"
+frame       = "#1e66f5"
+frame_inactive = "#bcc0cc"
+desk        = "#4c4f69"
+desktop     = "#dce0e8"
+
+[terminal]
+background = "#eff1f5"
+foreground = "#4c4f69"
+cursor = "#dc8a78"
+selection_background = "#acb0be"
+selection_foreground = "#4c4f69"
+opacity = 0.96
+palette = ["#5c5f77", "#d20f39", "#40a02b", "#df8e1d", "#1e66f5", "#ea76cb", "#179299", "#acb0be",
+           "#6c6f85", "#d20f39", "#40a02b", "#df8e1d", "#1e66f5", "#ea76cb", "#179299", "#bcc0cc"]

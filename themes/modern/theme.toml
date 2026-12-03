@@ -1,0 +1,47 @@
+description = "Slate glass, rounded corners and soft blur"
+scheme = "dark"
+wallpapers = "wallpapers"
+
+[colors]
+bg          = "#161822"
+bg_alt      = "#202433"
+view        = "#1b1e2b"
+border      = "#323850"
+text        = "#d8deee"
+text_dim    = "#9aa4bf"
+text_faint  = "#5e6782"
+text_bright = "#f2f5ff"
+accent      = "#7aa2f7"
+on_accent   = "#11131c"
+warn        = "#e0af68"
+error       = "#f7768e"
+ok          = "#9ece6a"
+track       = "#2a3045"
+shadow      = "#090a10"
+frame       = "#7aa2f7"
+frame_inactive = "#323850"
+desk        = "#eef2ff"
+desktop     = "#10121a"
+
+[terminal]
+background = "#161822"
+foreground = "#d8deee"
+cursor = "#7aa2f7"
+selection_background = "#323850"
+selection_foreground = "#f2f5ff"
+opacity = 0.94
+palette = ["#1b1e2b", "#f7768e", "#9ece6a", "#e0af68", "#7aa2f7", "#bb9af7", "#7dcfff", "#c0caf5",
+           "#5e6782", "#ff899d", "#b5e082", "#f0c27d", "#94b8ff", "#ccaef9", "#9ae0ff", "#f2f5ff"]
+
+[ghostty]
+background-blur = true
+
+[fuzzel.border]
+width = 2
+radius = 12
+
+[hyprlock]
+rounding = 12
+blur_passes = 3
+blur_size = 7
+outline_thickness = 2

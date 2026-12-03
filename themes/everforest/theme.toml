@@ -1,0 +1,35 @@
+description = "Everforest Dark, soft woodland green and warm parchment"
+base = "minimal"
+scheme = "dark"
+wallpapers = "wallpapers"
+
+[colors]
+bg          = "#2d353b"
+bg_alt      = "#343f44"
+view        = "#232a2e"
+border      = "#475258"
+text        = "#d3c6aa"
+text_dim    = "#9da9a0"
+text_faint  = "#7a8478"
+text_bright = "#ece2cc"
+accent      = "#a7c080"
+on_accent   = "#232a2e"
+warn        = "#dbbc7f"
+error       = "#e67e80"
+ok          = "#83c092"
+track       = "#3d484d"
+shadow      = "#191e21"
+frame       = "#a7c080"
+frame_inactive = "#475258"
+desk        = "#d3c6aa"
+desktop     = "#232a2e"
+
+[terminal]
+background = "#2d353b"
+foreground = "#d3c6aa"
+cursor = "#a7c080"
+selection_background = "#475258"
+selection_foreground = "#ece2cc"
+opacity = 1.0
+palette = ["#343f44", "#e67e80", "#a7c080", "#dbbc7f", "#7fbbb3", "#d699b6", "#83c092", "#d3c6aa",
+           "#4f585e", "#e67e80", "#a7c080", "#dbbc7f", "#7fbbb3", "#d699b6", "#83c092", "#ece2cc"]

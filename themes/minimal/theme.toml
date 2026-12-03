@@ -1,0 +1,47 @@
+description = "Matte charcoal, crisp 1px borders, zero visual noise"
+scheme = "dark"
+wallpapers = "wallpapers"
+
+[colors]
+bg          = "#141417"
+bg_alt      = "#1d1d22"
+view        = "#18181c"
+border      = "#2e2e36"
+text        = "#d4d4dc"
+text_dim    = "#8c8c99"
+text_faint  = "#555560"
+text_bright = "#f4f4f8"
+accent      = "#e5a04d"
+on_accent   = "#141417"
+warn        = "#e5b567"
+error       = "#e06c75"
+ok          = "#8fbf7f"
+track       = "#282830"
+shadow      = "#08080a"
+frame       = "#e5a04d"
+frame_inactive = "#2e2e36"
+desk        = "#f4f4f8"
+desktop     = "#0f0f12"
+
+[terminal]
+background = "#141417"
+foreground = "#d4d4dc"
+cursor = "#e5a04d"
+selection_background = "#2e2e36"
+selection_foreground = "#f4f4f8"
+opacity = 1.0
+palette = ["#18181c", "#e06c75", "#8fbf7f", "#e5b567", "#7aa2d4", "#b58dae", "#76b2b0", "#c8c8d2",
+           "#555560", "#ee848c", "#a6d496", "#f2c882", "#94b8e6", "#cca6c5", "#8fc8c6", "#f4f4f8"]
+
+[ghostty]
+background-blur = false
+
+[fuzzel.border]
+width = 1
+radius = 6
+
+[hyprlock]
+rounding = 6
+blur_passes = 2
+blur_size = 5
+outline_thickness = 1

@@ -37,3 +37,10 @@ background-blur = false
 [fuzzel.border]
 width = 2
 radius = 0
+
+[hyprlock]
+rounding = 0
+blur_passes = 2
+blur_size = 4
+outline_thickness = 2
+time_font_family = "IBM Plex Mono Bold"

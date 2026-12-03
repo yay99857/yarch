@@ -19,12 +19,17 @@ xdg-desktop-portal-gtk
 greetd
 greetd-tuigreet
 
-# Bar, wallpaper, launcher, notifications (all driven by `yarch apply` / `yarch session start`).
+# Bar, wallpaper (awww for smooth transitions + GIF/WebP, swaybg fallback), launcher, notifications.
 waybar
+awww
 swaybg
 fuzzel
 swaync
 libnotify
+# Visual wallpaper picker (GTK4 + PyGObject) and laptop brightness keys/OSD.
+gtk4
+python-gobject
+brightnessctl
 
 # Terminal, login shell and the prompt (config/fish and config/starship.toml are seeded).
 ghostty

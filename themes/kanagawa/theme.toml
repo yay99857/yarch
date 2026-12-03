@@ -1,0 +1,35 @@
+description = "Kanagawa Wave, sumi ink with wave blue and autumn gold"
+base = "modern"
+scheme = "dark"
+wallpapers = "wallpapers"
+
+[colors]
+bg          = "#1f1f28"
+bg_alt      = "#2a2a37"
+view        = "#16161d"
+border      = "#363646"
+text        = "#dcd7ba"
+text_dim    = "#a6a69c"
+text_faint  = "#727169"
+text_bright = "#f2ecbc"
+accent      = "#7e9cd8"
+on_accent   = "#16161d"
+warn        = "#dca561"
+error       = "#e82424"
+ok          = "#98bb6c"
+track       = "#2a2a37"
+shadow      = "#0d0c0c"
+frame       = "#957fb8"
+frame_inactive = "#363646"
+desk        = "#dcd7ba"
+desktop     = "#16161d"
+
+[terminal]
+background = "#1f1f28"
+foreground = "#dcd7ba"
+cursor = "#c8c093"
+selection_background = "#2d4f67"
+selection_foreground = "#c8c093"
+opacity = 0.95
+palette = ["#090618", "#c34043", "#76946a", "#c0a36e", "#7e9cd8", "#957fb8", "#6a9589", "#c8c093",
+           "#727169", "#e82424", "#98bb6c", "#e6c384", "#7fb4ca", "#938aa9", "#7aa89f", "#dcd7ba"]

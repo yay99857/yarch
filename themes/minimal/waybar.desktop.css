@@ -1,0 +1,19 @@
+/* minimal desktop clock: quiet, high-contrast typography. */
+#custom-day, #clock.big, #custom-weather {
+  color: @desk;
+  text-shadow: 0 1px 6px alpha(@shadow, 0.5);
+}
+#custom-day {
+  font-family: "IBM Plex Mono";
+  font-weight: 500;
+  letter-spacing: 4px;
+}
+#clock.big {
+  font-family: "IBM Plex Mono";
+  font-weight: 300;
+  font-size: 132px;
+}
+#custom-weather {
+  font-family: "IBM Plex Mono";
+  font-size: 15px;
+}

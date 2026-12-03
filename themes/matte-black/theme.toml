@@ -1,0 +1,35 @@
+description = "Matte Black, pure obsidian with ember orange accent"
+base = "minimal"
+scheme = "dark"
+wallpapers = "wallpapers"
+
+[colors]
+bg          = "#121212"
+bg_alt      = "#1c1c1c"
+view        = "#0d0d0d"
+border      = "#2c2c2c"
+text        = "#d4d4d4"
+text_dim    = "#8a8a8a"
+text_faint  = "#525252"
+text_bright = "#f5f5f5"
+accent      = "#e68e0d"
+on_accent   = "#0d0d0d"
+warn        = "#f4c069"
+error       = "#d35f5f"
+ok          = "#7fa650"
+track       = "#262626"
+shadow      = "#000000"
+frame       = "#e68e0d"
+frame_inactive = "#2c2c2c"
+desk        = "#eaeaea"
+desktop     = "#0a0a0a"
+
+[terminal]
+background = "#121212"
+foreground = "#bebebe"
+cursor = "#e68e0d"
+selection_background = "#333333"
+selection_foreground = "#f5f5f5"
+opacity = 1.0
+palette = ["#1c1c1c", "#d35f5f", "#7fa650", "#e68e0d", "#5e81ac", "#9c7aa5", "#5f9ea0", "#bebebe",
+           "#525252", "#e07b7b", "#99bf6a", "#f4b042", "#7ca0c9", "#b595bd", "#7ebbbd", "#f5f5f5"]

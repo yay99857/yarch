@@ -1,10 +1,12 @@
 # minimal prompt: path  branch ≡ +n  /  ❯
+# Colours come from the active yarch theme via [palettes.yarch] in ~/.local/state/yarch/starship.toml.
+palette = "yarch"
 add_newline = true
 format = """$directory$git_branch$git_status$python$nodejs$rust$golang$cmd_duration
 $character"""
 
 [directory]
-style = "#e0def4"
+style = "text_bright"
 truncation_length = 3
 truncate_to_repo = false
 home_symbol = "~"
@@ -12,17 +14,17 @@ format = "[$path]($style)[$read_only]($read_only_style) "
 
 [git_branch]
 symbol = ""
-style = "#8b8aa0"
+style = "text_dim"
 format = "[$branch]($style) "
 
 [git_status]
-style = "#8fd694"
+style = "ok"
 format = "([$all_status$ahead_behind]($style) )"
-conflicted = "[!$count](#eb6f6f)"
+conflicted = "[!$count](error)"
 ahead = "↑$count "
 behind = "↓$count "
 diverged = "↕ "
-up_to_date = "[≡](#8b8aa0)"
+up_to_date = "[≡](text_dim)"
 untracked = "?$count "
 stashed = ""
 modified = "+$count "
@@ -32,23 +34,23 @@ deleted = "-$count "
 
 [python]
 format = "[py $version( \\($virtualenv\\))]($style) "
-style = "#6e6c85"
+style = "text_faint"
 [nodejs]
 format = "[node $version]($style) "
-style = "#6e6c85"
+style = "text_faint"
 detect_files = ["package.json"]
 [rust]
 format = "[rs $version]($style) "
-style = "#6e6c85"
+style = "text_faint"
 [golang]
 format = "[go $version]($style) "
-style = "#6e6c85"
+style = "text_faint"
 
 [cmd_duration]
 min_time = 3000
-style = "#f2c879"
+style = "warn"
 format = "[$duration]($style)"
 
 [character]
-success_symbol = "[❯](#eba0b3)"
-error_symbol = "[❯](#eb6f6f)"
+success_symbol = "[❯](accent)"
+error_symbol = "[❯](error)"

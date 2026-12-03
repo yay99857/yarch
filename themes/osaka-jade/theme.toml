@@ -1,0 +1,35 @@
+description = "Osaka Jade, deep emerald ink with luminous jade accent"
+base = "minimal"
+scheme = "dark"
+wallpapers = "wallpapers"
+
+[colors]
+bg          = "#111c18"
+bg_alt      = "#182822"
+view        = "#0d1613"
+border      = "#264036"
+text        = "#d5e8df"
+text_dim    = "#8aaea0"
+text_faint  = "#4d6b5f"
+text_bright = "#eef9f4"
+accent      = "#50d890"
+on_accent   = "#0b1410"
+warn        = "#e6c767"
+error       = "#e8687a"
+ok          = "#50d890"
+track       = "#1e332b"
+shadow      = "#070c0a"
+frame       = "#50d890"
+frame_inactive = "#264036"
+desk        = "#d5e8df"
+desktop     = "#0b1410"
+
+[terminal]
+background = "#111c18"
+foreground = "#d5e8df"
+cursor = "#50d890"
+selection_background = "#264036"
+selection_foreground = "#eef9f4"
+opacity = 1.0
+palette = ["#182822", "#e8687a", "#50d890", "#e6c767", "#58b4d1", "#b48ead", "#6bd6c3", "#c4dcd0",
+           "#4d6b5f", "#f28595", "#72e8aa", "#f2d885", "#7ac8e0", "#c9a7c2", "#8be6d5", "#eef9f4"]

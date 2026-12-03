@@ -13,6 +13,9 @@ if command -q bat
 end
 
 if status is-interactive
+    if not set -q STARSHIP_CONFIG; and test -f ~/.local/state/yarch/starship.toml
+        set -gx STARSHIP_CONFIG ~/.local/state/yarch/starship.toml
+    end
     command -q starship; and starship init fish | source
     command -q zoxide;   and zoxide init fish | source
     command -q direnv;   and direnv hook fish | source

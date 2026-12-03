@@ -1,0 +1,35 @@
+description = "Gruvbox Dark, warm retro groove in earth and amber"
+base = "minimal"
+scheme = "dark"
+wallpapers = "wallpapers"
+
+[colors]
+bg          = "#282828"
+bg_alt      = "#3c3836"
+view        = "#1d2021"
+border      = "#504945"
+text        = "#ebdbb2"
+text_dim    = "#bdae93"
+text_faint  = "#7c6f64"
+text_bright = "#fbf1c7"
+accent      = "#fabd2f"
+on_accent   = "#1d2021"
+warn        = "#fe8019"
+error       = "#fb4934"
+ok          = "#b8bb26"
+track       = "#3c3836"
+shadow      = "#141617"
+frame       = "#d79921"
+frame_inactive = "#504945"
+desk        = "#ebdbb2"
+desktop     = "#1d2021"
+
+[terminal]
+background = "#282828"
+foreground = "#ebdbb2"
+cursor = "#fabd2f"
+selection_background = "#504945"
+selection_foreground = "#fbf1c7"
+opacity = 1.0
+palette = ["#282828", "#cc241d", "#98971a", "#d79921", "#458588", "#b16286", "#689d6a", "#a89984",
+           "#928374", "#fb4934", "#b8bb26", "#fabd2f", "#83a598", "#d3869b", "#8ec07c", "#ebdbb2"]

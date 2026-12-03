@@ -1,0 +1,12 @@
+/* modern notifications: frosted translucent cards with soft rounding. */
+.notification, .control-center {
+  background: alpha(@bg, 0.88);
+  border: 1px solid alpha(@border, 0.8);
+  border-radius: 12px;
+}
+.notification-action,
+.widget-title > button,
+.widget-dnd,
+.widget-mpris-player {
+  border-radius: 8px;
+}
