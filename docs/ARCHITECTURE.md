@@ -103,7 +103,7 @@ config, and its own package list installed by its own scripts.
   step, naming it. Every step is idempotent: rerunning the installer is always safe.
 - Steps never ask questions. Input comes from environment variables with defaults:
   `YARCH_DOTFILES` (git URL), `YARCH_ARTCRAFT` (optional apps, see below),
-  `YARCH_THEME` (default `retro`), `YARCH_DRY_RUN=1`
+  `YARCH_THEME` (default `minimal`), `YARCH_DRY_RUN=1`
   (print what would be done, change nothing), `YARCH_SKIP_AUR=1`, `YARCH_SKIP_DEV=1`,
   `YARCH_WITH_QT=1` (Qt/KDE theming and Dolphin), `YARCH_VERBOSE=1`.
 - Steps run as the normal user and call `sudo` only for pacman, systemctl, and one
@@ -185,6 +185,7 @@ yarch artcraft list|add <id...|all>|menu   optional ArtCraft apps from GitHub re
 yarch menu                       hierarchical Yarch menu (SUPER+ALT+Space)
 yarch power [action]             power menu: lock, suspend, logout, reboot, shutdown (SUPER+SHIFT+E)
 yarch keybinds                   searchable live Hyprland shortcuts (SUPER+/)
+yarch keyboard [show|set|menu]   console keymap + desktop layout (US by default)
 yarch osd volume|brightness [delta]   volume/brightness control with swaync OSD
 yarch agents [--force]           Claude Code skills and MCP servers for yarch and ArtCraft
 yarch version

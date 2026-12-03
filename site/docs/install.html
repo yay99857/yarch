@@ -92,7 +92,7 @@
           <tbody>
             <tr>
               <td>Keyboard</td>
-              <td>The console keymap, from a searchable list. The desktop layout follows it: <code>br-abnt2</code> becomes <code>br</code>/<code>abnt2</code>.</td>
+              <td>US by default, with the common layouts first in a searchable list of every keymap. The desktop layout follows the console keymap (<code>br-abnt2</code> becomes <code>br</code>/<code>abnt2</code>); change it later with <code>yarch keyboard menu</code>.</td>
             </tr>
             <tr>
               <td>Network</td>
@@ -225,7 +225,7 @@ YARCH_DRY_RUN=1 bash install/all.sh   # print what it would do</code></pre>
             <tr><th>Variable</th><th>Default</th><th>Effect</th></tr>
           </thead>
           <tbody>
-            <tr><td><code>YARCH_THEME</code></td><td><code>retro</code></td><td>The initial theme, written only if none is set.</td></tr>
+            <tr><td><code>YARCH_THEME</code></td><td><code>minimal</code></td><td>The initial theme, written only if none is set.</td></tr>
             <tr><td><code>YARCH_DOTFILES</code></td><td>empty</td><td>A git URL applied with chezmoi.</td></tr>
             <tr><td><code>YARCH_ARTCRAFT</code></td><td>empty</td><td>ArtCraft app ids separated by commas, or <code>all</code>.</td></tr>
             <tr><td><code>YARCH_DRY_RUN</code></td><td><code>0</code></td><td><code>1</code> prints every command and changes nothing.</td></tr>

@@ -417,6 +417,8 @@ def _menu_setup():
          lambda: spawn(["blueman-manager"])),
         ("Audio  ·  volume & outputs", "audio-speakers",
          lambda: spawn(["pavucontrol"])),
+        ("Keyboard layout  ·  US by default", "input-keyboard",
+         lambda: in_terminal("keyboard", "menu")),
         ("Keybinds  ·  search shortcuts", "input-keyboard",
          lambda: cmd_keybinds(argparse.Namespace())),
     ])

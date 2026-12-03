@@ -100,9 +100,11 @@ lists. `yarch-install --plain` asks the same things as plain text.
 1. Checks firmware (UEFI or BIOS), CPU and graphics cards, and reads the partitions of
    every disk, so it can say what is already installed on them.
 2. Asks, in this order:
-   - **Keyboard**: the console keymap, from a searchable list. The desktop layout follows
-     it (systemd's `kbd-model-map`: `br-abnt2` becomes layout `br` model `abnt2`,
-     `us-acentos` becomes `us` variant `intl`).
+   - **Keyboard**: US by default. The common layouts come first in a searchable list
+     that still holds every keymap. The desktop layout follows the console keymap
+     (systemd's `kbd-model-map`: `br-abnt2` becomes layout `br` model `abnt2`,
+     `us-acentos` becomes `us` variant `intl`). Change it later with
+     `yarch keyboard menu`.
    - **Network**: ethernet just works. Without it there is a Wi-Fi menu: pick the network,
      type the passphrase. That network is saved for the installed system (also when the
      live system was joined from a shell), password included. A shell is one choice away

@@ -26,7 +26,7 @@ Progress is one line per step; full output goes to
 | `YARCH_PATH` | `~/.local/share/yarch` | where the project checkout lives |
 | `YARCH_REPO` | `https://github.com/yay99857/yarch.git` | repo cloned by `install.sh` |
 | `YARCH_REF` | `main` | branch cloned/updated by `install.sh` |
-| `YARCH_THEME` | `retro` | initial theme, written only if `~/.config/yarch/theme` is absent |
+| `YARCH_THEME` | `minimal` | initial theme, written only if `~/.config/yarch/theme` is absent |
 | `YARCH_DOTFILES` | empty | git URL applied with `yarch dotfiles <url>` (chezmoi) |
 | `YARCH_ARTCRAFT` | empty | optional ArtCraft apps to install: ids from `artcraft.apps` separated by commas, or `all` |
 | `YARCH_DRY_RUN` | `0` | `1` prints what would be done and changes nothing |

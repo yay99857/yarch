@@ -22,6 +22,7 @@ other apps actually load. Nothing in ~/.config is rewritten.
   yarch menu                        hierarchical Yarch menu (SUPER+ALT+Space)
   yarch power [lock|suspend|logout|reboot|shutdown]   power menu (SUPER+SHIFT+E)
   yarch keybinds                    searchable live Hyprland shortcuts (SUPER+/)
+  yarch keyboard [show|set <keymap>|menu]   keyboard layout (US is the default)
   yarch osd volume|brightness [delta]   adjust volume/brightness with OSD notification
   yarch agents [--force]            Claude Code skills and MCP servers for yarch and ArtCraft
   yarch update | migrate | hook <event> | dotfiles [git-url] | welcome | version
@@ -36,6 +37,7 @@ from yarch_cli.core import Problem, cmd_hook, cmd_version, warn
 from yarch_cli.apply import cmd_apply, cmd_bar, cmd_session, cmd_welcome
 from yarch_cli.apps import cmd_apps, cmd_artcraft
 from yarch_cli.desktop import cmd_keybinds, cmd_menu, cmd_osd, cmd_power
+from yarch_cli.keyboard import cmd_keyboard
 from yarch_cli.plugins import SLOTS, cmd_add, cmd_list, cmd_new, cmd_plugin_update, cmd_remove
 from yarch_cli.system import cmd_agents, cmd_dev, cmd_doctor, cmd_dotfiles, cmd_migrate, cmd_update
 from yarch_cli.themes import cmd_theme, cmd_wallpaper
@@ -84,6 +86,10 @@ def main():
     x.add_argument("action", nargs="?", choices=["menu", "lock", "suspend", "logout", "reboot", "shutdown"], default="menu")
     x.set_defaults(fn=cmd_power)
     sub.add_parser("keybinds", help="searchable list of live Hyprland shortcuts").set_defaults(fn=cmd_keybinds)
+    x = sub.add_parser("keyboard", help="show or change the keyboard layout")
+    x.add_argument("action", nargs="?", choices=["show", "set", "menu"], default="show")
+    x.add_argument("keymap", nargs="?", help="a console keymap, e.g. us or br-abnt2")
+    x.set_defaults(fn=cmd_keyboard)
     x = sub.add_parser("osd", help="adjust volume or brightness with an OSD notification")
     x.add_argument("kind", choices=["volume", "brightness"])
     x.add_argument("delta", nargs="?", help="e.g. +5%%, -5%%, or mute")

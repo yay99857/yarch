@@ -263,6 +263,7 @@ WELCOME = """
   yarch-snapshot list     snapshots; each one is also in the boot menu
   yarch apps list         recommended apps, install one from the menu
   yarch plugin list       plugins for the bar and the desktop
+  yarch keyboard menu     keyboard layout (US is the default)
   yarch dotfiles <url>    bring your own configuration
   yarch doctor            tells you what is wrong, if anything
   yarch welcome           this sheet again

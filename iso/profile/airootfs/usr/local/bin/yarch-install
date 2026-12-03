@@ -1558,9 +1558,21 @@ say "Audio: ${AUDIO_PACKAGES[*]:-generic}"
 # ----------------------------------------------------------------------------- questions
 
 step "Keyboard"
-mapfile -t OPTIONS < <(localectl list-keymaps 2>/dev/null || true)
-((${#OPTIONS[@]})) || OPTIONS=(us)
-pick KEYMAP KEYMAP "Keyboard layout" us valid_keymap filter
+# US is the default. The common layouts are listed first so a few keystrokes are enough,
+# and every other keymap is still in the same searchable list.
+mapfile -t KEYMAPS_ALL < <(localectl list-keymaps 2>/dev/null || true)
+((${#KEYMAPS_ALL[@]})) || KEYMAPS_ALL=(us)
+declare -A KEYMAP_AVAILABLE=()
+for k in "${KEYMAPS_ALL[@]}"; do KEYMAP_AVAILABLE[$k]=1; done
+OPTIONS=()
+for k in us br-abnt2 de-latin1 fr es it pt-latin1 uk; do
+    if [[ -n ${KEYMAP_AVAILABLE[$k]:-} ]]; then OPTIONS+=("$k"); fi
+done
+for k in "${KEYMAPS_ALL[@]}"; do
+    case " ${OPTIONS[*]} " in *" $k "*) continue ;; esac
+    OPTIONS+=("$k")
+done
+pick KEYMAP KEYMAP "Keyboard layout (US default)" us valid_keymap filter
 ((DRY_RUN)) || loadkeys "$KEYMAP" 2>/dev/null || warn "could not load keymap $KEYMAP in the live system"
 xkb_from_keymap "$KEYMAP"
 # The desktop layout follows the console keymap; XKB_* in yarch.conf override the mapping.

@@ -3,7 +3,7 @@
 
 src=$YARCH_PATH/config
 dst=${XDG_CONFIG_HOME:-$HOME/.config}
-theme=${YARCH_THEME:-retro}
+theme=${YARCH_THEME:-minimal}
 
 # The theme and plugin choices first, so YARCH_THEME wins over any seeded file.
 if [[ -e $dst/yarch/theme ]]; then

@@ -123,6 +123,23 @@
         it. Scrolling on the desktop switches workspaces; on the bar it adjusts the volume.
       </p>
 
+      <h2>Keyboard layout</h2>
+      <p>
+        US is the default. The console and the desktop share one layout, stored in
+        <code>/etc/vconsole.conf</code>; the desktop layout is derived from the console
+        keymap with systemd's own table, so <code>br-abnt2</code> becomes
+        <code>br</code>/<code>abnt2</code>. Change both at once, without logging out:
+      </p>
+      <pre><code>yarch keyboard              # what is active now
+yarch keyboard menu         # every keymap, searchable, common ones first
+yarch keyboard set br-abnt2</code></pre>
+      <p>
+        Writing <code>/etc/vconsole.conf</code> asks for your sudo password. The change
+        is written for the next boot and applied to the running Hyprland session; an app
+        that caches the layout may need a restart. The same picker is in the Yarch menu
+        under <strong>Setup → Keyboard layout</strong>.
+      </p>
+
       <h2>The <code>yarch</code> command</h2>
       <div class="table-wrap">
         <table>
@@ -135,6 +152,7 @@
             <tr><td><code>yarch plugin list | add | remove</code></td><td>Manage the optional features.</td></tr>
             <tr><td><code>yarch plugin new &lt;name&gt;</code></td><td>Create a plugin skeleton in your user layer.</td></tr>
             <tr><td><code>yarch keybinds</code></td><td>Search the live shortcuts.</td></tr>
+            <tr><td><code>yarch keyboard | set &lt;keymap&gt; | menu</code></td><td>The console and desktop keyboard layout; US is the default.</td></tr>
             <tr><td><code>yarch menu</code></td><td>The hierarchical Yarch menu.</td></tr>
             <tr><td><code>yarch power</code></td><td>Lock, suspend, log out, reboot, shut down.</td></tr>
             <tr><td><code>yarch apps list | add &lt;id&gt; | menu</code></td><td>Recommended apps by category; nothing is installed until chosen.</td></tr>

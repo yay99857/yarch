@@ -46,6 +46,7 @@ curl -fsSL https://raw.githubusercontent.com/yay99857/yarch/main/install.sh | YA
 yarch theme menu            # SUPER+T (with colour swatches); SUPER+SHIFT+T cycles
 yarch wallpaper menu        # SUPER+SHIFT+W opens the visual grid; SUPER+W cycles
 yarch keybinds              # SUPER+/ searches live Hyprland shortcuts
+yarch keyboard menu         # keyboard layout (US is the default)
 yarch power                 # SUPER+SHIFT+E opens the power menu
 yarch apps list             # recommended apps, by category; install from the menu
 yarch plugin list

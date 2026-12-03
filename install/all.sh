@@ -15,7 +15,7 @@ if [[ -z ${YARCH_PATH:-} ]]; then
     fi
 fi
 export YARCH_PATH
-export YARCH_THEME=${YARCH_THEME:-retro}
+export YARCH_THEME=${YARCH_THEME:-minimal}
 export YARCH_DRY_RUN=${YARCH_DRY_RUN:-0}
 export YARCH_SKIP_AUR=${YARCH_SKIP_AUR:-0}
 export YARCH_SKIP_DEV=${YARCH_SKIP_DEV:-0}
