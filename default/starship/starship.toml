@@ -54,3 +54,13 @@ format = "[$duration]($style)"
 [character]
 success_symbol = "[❯](accent)"
 error_symbol = "[❯](error)"
+
+# Fallback palette when STARSHIP_CONFIG is not set (replaced in ~/.local/state/yarch/starship.toml).
+[palettes.yarch]
+accent = "#7aa2f7"
+text_bright = "#e0def4"
+text_dim = "#9aa5ce"
+text_faint = "#6e6c85"
+ok = "#8fd694"
+warn = "#f2c879"
+error = "#eb6f6f"
