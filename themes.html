@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Themes — Yarch</title>
+<meta name="description" content="The 18 built-in Yarch themes: dark and light palettes that restyle Hyprland, waybar, Ghostty, GTK, Qt and the lock screen from one TOML file.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f0f10">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="container head-inner">
+    <a class="brand" href="index.html" aria-label="Yarch, home">
+      <span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5 25 23H18.6L16 18.7 13.4 23H7z" fill="#e68e0d"/></svg></span>
+      <span>yarch</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="docs/index.html">Docs</a>
+      <a href="themes.html" aria-current="page">Themes</a>
+      <a href="plugins.html">Plugins</a>
+      <a class="ext" href="https://github.com/yay99857/yarch">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+    <a class="btn btn-primary btn-sm head-cta" href="docs/install.html">Install</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-hero">
+    <div class="container page-hero-inner">
+      <p class="kicker">Reference</p>
+      <h1>Themes</h1>
+      <p class="lead">
+        Eighteen palettes, two schemes, three shapes. A theme sets the colours, the
+        windows, the bar, the terminal and the wallpapers at once — and it is one TOML
+        file, so you can write your own.
+      </p>
+      <p class="page-hero-meta">
+        <span>18 built-in</span>
+        <span>Dark and light</span>
+        <span>SUPER+T opens the picker</span>
+      </p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:44px">
+    <div class="container">
+      <h2 class="visually-hidden">All eighteen themes</h2>
+      <div class="toolbar">
+        <div class="filters" role="group" aria-label="Filter themes by scheme">
+          <button type="button" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" data-filter="dark" aria-pressed="false">Dark</button>
+          <button type="button" data-filter="light" aria-pressed="false">Light</button>
+        </div>
+        <span class="count" data-count>18 themes</span>
+      </div>
+
+      <div class="tgrid" data-theme-grid>
+<!-- cards:start -->
+        <article class="tcard" id="theme-catppuccin" data-scheme="dark" style="--p-bg:#1e1e2e;--p-bg2:#313244;--p-text:#cdd6f4;--p-dim:#a6adc8;--p-accent:#cba6f7;--p-line:#45475a">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/catppuccin.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">catppuccin · dark</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>catppuccin</h3><span class="scheme">dark</span></div>
+            <p>Dark pastel with mauve accent</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#1e1e2e"></i><i style="background:#313244"></i><i style="background:#cba6f7"></i><i style="background:#cdd6f4"></i><i style="background:#a6e3a1"></i><i style="background:#f38ba8"></i></div>
+          </div>
+        </article>
+        <article class="tcard" id="theme-catppuccin-latte" data-scheme="light" style="--p-bg:#eff1f5;--p-bg2:#dce0e8;--p-text:#4c4f69;--p-dim:#6c6f85;--p-accent:#8839ef;--p-line:#bcc0cc">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/catppuccin-latte.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">catppuccin-latte · light</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>catppuccin-latte</h3><span class="scheme">light</span></div>
+            <p>Light pastel with mauve accent</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#eff1f5"></i><i style="background:#dce0e8"></i><i style="background:#8839ef"></i><i style="background:#4c4f69"></i><i style="background:#40a02b"></i><i style="background:#d20f39"></i></div>
+          </div>
+        </article>
+        <article class="tcard" id="theme-everforest" data-scheme="dark" style="--p-bg:#2d353b;--p-bg2:#343f44;--p-text:#d3c6aa;--p-dim:#9da9a0;--p-accent:#a7c080;--p-line:#475258">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/everforest.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">everforest · dark</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>everforest</h3><span class="scheme">dark</span></div>
+            <p>Soft woodland green and warm parchment</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#2d353b"></i><i style="background:#343f44"></i><i style="background:#a7c080"></i><i style="background:#d3c6aa"></i><i style="background:#83c092"></i><i style="background:#e67e80"></i></div>
+          </div>
+        </article>
+        <article class="tcard" id="theme-gruvbox" data-scheme="dark" style="--p-bg:#282828;--p-bg2:#3c3836;--p-text:#ebdbb2;--p-dim:#bdae93;--p-accent:#fabd2f;--p-line:#504945">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/gruvbox.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">gruvbox · dark</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>gruvbox</h3><span class="scheme">dark</span></div>
+            <p>Warm retro groove in earth and amber</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#282828"></i><i style="background:#3c3836"></i><i style="background:#fabd2f"></i><i style="background:#ebdbb2"></i><i style="background:#b8bb26"></i><i style="background:#fb4934"></i></div>
+          </div>
+        </article>
+        <article class="tcard" id="theme-kanagawa" data-scheme="dark" style="--p-bg:#1f1f28;--p-bg2:#2a2a37;--p-text:#dcd7ba;--p-dim:#a6a69c;--p-accent:#7e9cd8;--p-line:#363646">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/kanagawa.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">kanagawa · dark</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>kanagawa</h3><span class="scheme">dark</span></div>
+            <p>Sumi ink with wave blue and autumn gold</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#1f1f28"></i><i style="background:#2a2a37"></i><i style="background:#7e9cd8"></i><i style="background:#dcd7ba"></i><i style="background:#98bb6c"></i><i style="background:#e82424"></i></div>
+          </div>
+        </article>
+        <article class="tcard" id="theme-matte-black" data-scheme="dark" style="--p-bg:#121212;--p-bg2:#1c1c1c;--p-text:#d4d4d4;--p-dim:#8a8a8a;--p-accent:#e68e0d;--p-line:#2c2c2c">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/matte-black.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">matte-black · dark</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>matte-black</h3><span class="scheme">dark</span></div>
+            <p>Pure obsidian with ember orange accent</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#121212"></i><i style="background:#1c1c1c"></i><i style="background:#e68e0d"></i><i style="background:#d4d4d4"></i><i style="background:#7fa650"></i><i style="background:#d35f5f"></i></div>
+          </div>
+        </article>
+        <article class="tcard" id="theme-minimal" data-scheme="dark" style="--p-bg:#141417;--p-bg2:#1d1d22;--p-text:#d4d4dc;--p-dim:#8c8c99;--p-accent:#e5a04d;--p-line:#2e2e36">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/minimal.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">minimal · dark</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>minimal</h3><span class="scheme">dark</span></div>
+            <p>Matte charcoal, crisp 1px borders, zero visual noise</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#141417"></i><i style="background:#1d1d22"></i><i style="background:#e5a04d"></i><i style="background:#d4d4dc"></i><i style="background:#8fbf7f"></i><i style="background:#e06c75"></i></div>
+          </div>
+        </article>
+        <article class="tcard" id="theme-modern" data-scheme="dark" style="--p-bg:#161822;--p-bg2:#202433;--p-text:#d8deee;--p-dim:#9aa4bf;--p-accent:#7aa2f7;--p-line:#323850">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/modern.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">modern · dark</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>modern</h3><span class="scheme">dark</span></div>
+            <p>Slate glass, rounded corners and soft blur</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#161822"></i><i style="background:#202433"></i><i style="background:#7aa2f7"></i><i style="background:#d8deee"></i><i style="background:#9ece6a"></i><i style="background:#f7768e"></i></div>
+          </div>
+        </article>
+        <article class="tcard" id="theme-nord" data-scheme="dark" style="--p-bg:#2e3440;--p-bg2:#3b4252;--p-text:#d8dee9;--p-dim:#a5b1c2;--p-accent:#88c0d0;--p-line:#4c566a">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/nord.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">nord · dark</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>nord</h3><span class="scheme">dark</span></div>
+            <p>Arctic polar night and frost blue</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#2e3440"></i><i style="background:#3b4252"></i><i style="background:#88c0d0"></i><i style="background:#d8dee9"></i><i style="background:#a3be8c"></i><i style="background:#bf616a"></i></div>
+          </div>
+        </article>
+        <article class="tcard" id="theme-osaka-jade" data-scheme="dark" style="--p-bg:#111c18;--p-bg2:#182822;--p-text:#d5e8df;--p-dim:#8aaea0;--p-accent:#50d890;--p-line:#264036">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/osaka-jade.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">osaka-jade · dark</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>osaka-jade</h3><span class="scheme">dark</span></div>
+            <p>Deep emerald ink with luminous jade accent</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#111c18"></i><i style="background:#182822"></i><i style="background:#50d890"></i><i style="background:#d5e8df"></i><i style="background:#50d890"></i><i style="background:#e8687a"></i></div>
+          </div>
+        </article>
+        <article class="tcard" id="theme-retro" data-scheme="light" style="--p-bg:#efe6d0;--p-bg2:#e0d3b4;--p-text:#2b2620;--p-dim:#6b6152;--p-accent:#d9573b;--p-line:#2b2620">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/retro.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">retro · light</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>retro</h3><span class="scheme">light</span></div>
+            <p>Cream and ink, orange accent</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#efe6d0"></i><i style="background:#e0d3b4"></i><i style="background:#d9573b"></i><i style="background:#2b2620"></i><i style="background:#5d8a3a"></i><i style="background:#c0392b"></i></div>
+          </div>
+        </article>
+        <article class="tcard" id="theme-retro-95" data-scheme="light" style="--p-bg:#c0c0c0;--p-bg2:#a8a8a8;--p-text:#000000;--p-dim:#404040;--p-accent:#000080;--p-line:#000000">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/retro-95.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">retro-95 · light</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>retro-95</h3><span class="scheme">light</span></div>
+            <p>Classic grey, navy and a teal desktop</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#c0c0c0"></i><i style="background:#a8a8a8"></i><i style="background:#000080"></i><i style="background:#000000"></i><i style="background:#007000"></i><i style="background:#b00000"></i></div>
+          </div>
+        </article>
+        <article class="tcard" id="theme-retro-ambar" data-scheme="dark" style="--p-bg:#241a0f;--p-bg2:#3a2a16;--p-text:#ffb000;--p-dim:#c48a14;--p-accent:#ff7a1a;--p-line:#ffb000">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/retro-ambar.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">retro-ambar · dark</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>retro-ambar</h3><span class="scheme">dark</span></div>
+            <p>Amber phosphor monitor, dark</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#241a0f"></i><i style="background:#3a2a16"></i><i style="background:#ff7a1a"></i><i style="background:#ffb000"></i><i style="background:#c8d43a"></i><i style="background:#ff5a3c"></i></div>
+          </div>
+        </article>
+        <article class="tcard" id="theme-retro-mint" data-scheme="light" style="--p-bg:#c9e2cc;--p-bg2:#b3d3b8;--p-text:#16291f;--p-dim:#48614f;--p-accent:#e0654a;--p-line:#16291f">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/retro-mint.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">retro-mint · light</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>retro-mint</h3><span class="scheme">light</span></div>
+            <p>Mint green and coral</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#c9e2cc"></i><i style="background:#b3d3b8"></i><i style="background:#e0654a"></i><i style="background:#16291f"></i><i style="background:#2f7d4a"></i><i style="background:#c0392b"></i></div>
+          </div>
+        </article>
+        <article class="tcard" id="theme-retro-night" data-scheme="dark" style="--p-bg:#2b2723;--p-bg2:#3b352e;--p-text:#efe6d0;--p-dim:#b5ab95;--p-accent:#e0654a;--p-line:#efe6d0">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/retro-night.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">retro-night · dark</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>retro-night</h3><span class="scheme">dark</span></div>
+            <p>Retro inverted: charcoal with cream lines</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#2b2723"></i><i style="background:#3b352e"></i><i style="background:#e0654a"></i><i style="background:#efe6d0"></i><i style="background:#a5c276"></i><i style="background:#ec7a5f"></i></div>
+          </div>
+        </article>
+        <article class="tcard" id="theme-retro-pink" data-scheme="light" style="--p-bg:#f3d6dc;--p-bg2:#e7bfc9;--p-text:#3b2a3f;--p-dim:#70596f;--p-accent:#7a5cc0;--p-line:#3b2a3f">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/retro-pink.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">retro-pink · light</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>retro-pink</h3><span class="scheme">light</span></div>
+            <p>Pastel pink and lilac</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#f3d6dc"></i><i style="background:#e7bfc9"></i><i style="background:#7a5cc0"></i><i style="background:#3b2a3f"></i><i style="background:#4f8f6a"></i><i style="background:#c23a54"></i></div>
+          </div>
+        </article>
+        <article class="tcard" id="theme-rose-pine" data-scheme="dark" style="--p-bg:#191724;--p-bg2:#26233a;--p-text:#e0def4;--p-dim:#908caa;--p-accent:#ebbcba;--p-line:#403d52">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/rose-pine.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">rose-pine · dark</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>rose-pine</h3><span class="scheme">dark</span></div>
+            <p>Soho vibes in muted rose, pine and gold</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#191724"></i><i style="background:#26233a"></i><i style="background:#ebbcba"></i><i style="background:#e0def4"></i><i style="background:#9ccfd8"></i><i style="background:#eb6f92"></i></div>
+          </div>
+        </article>
+        <article class="tcard" id="theme-tokyo-night" data-scheme="dark" style="--p-bg:#1a1b26;--p-bg2:#24283b;--p-text:#c0caf5;--p-dim:#9aa5ce;--p-accent:#7aa2f7;--p-line:#3b4261">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/tokyo-night.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">tokyo-night · dark</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>tokyo-night</h3><span class="scheme">dark</span></div>
+            <p>Deep indigo and neon city lights</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#1a1b26"></i><i style="background:#24283b"></i><i style="background:#7aa2f7"></i><i style="background:#c0caf5"></i><i style="background:#9ece6a"></i><i style="background:#f7768e"></i></div>
+          </div>
+        </article>
+<!-- cards:end -->
+      </div>
+
+      <p class="small" style="margin-top:24px">
+        Colours, descriptions and wallpapers come straight from
+        <code>themes/&lt;name&gt;/theme.toml</code>; <code>minimal</code> is the default on
+        a fresh install. Set one with <code>yarch theme set &lt;name&gt;</code>, or press
+        <kbd>SUPER</kbd>+<kbd>T</kbd> for the picker with swatches.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="duo">
+        <div class="prose">
+          <h2>What a theme changes</h2>
+          <p>
+            The palette comes first. Every colour in the desktop is read from the theme's
+            <code>[colors]</code> table: bars, menus, borders, text, the accent, warning
+            and error states, and the terminal palette. Nothing is hardcoded in the CSS
+            or Lua files.
+          </p>
+          <ul>
+            <li><strong>Windows:</strong> borders, rounding, shadows, blur and gaps, from the theme's <code>hypr.lua</code>.</li>
+            <li><strong>The bar and notifications:</strong> shape and spacing from <code>waybar.css</code> and <code>swaync.css</code>.</li>
+            <li><strong>Terminal:</strong> background, foreground, cursor, selection and the 16 ANSI colours for Ghostty.</li>
+            <li><strong>Apps:</strong> GTK light/dark preference, theme names and extra rules; Qt and KDE follow too.</li>
+            <li><strong>Wallpapers:</strong> a folder the wallpaper picker rotates through.</li>
+            <li><strong>Lock screen:</strong> hyprlock's rounding, blur and font choices.</li>
+          </ul>
+        </div>
+        <div>
+          <div class="code-card">
+            <div class="bar">themes/matte-black/</div>
+<pre>theme.toml      palette, terminal, scheme, wallpapers
+hypr.lua        optional: borders, gaps, blur
+waybar.css      optional: the shape of the bar
+swaync.css      optional: notifications
+gtk.css         optional: GTK rules
+wallpapers/     the rotation</pre>
+          </div>
+          <div class="note" style="margin-top:18px">
+            A theme with <code>base = "minimal"</code> inherits the shape from another
+            theme and overrides only its palette. The whole <code>retro-*</code> family
+            works that way: the shape lives once in <code>retro</code>.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <p class="kicker">Make your own</p>
+        <h2>A theme is a folder with a palette.</h2>
+        <p>
+          Drop it in <code>~/.config/yarch/themes/&lt;name&gt;/</code> and it appears in
+          <code>yarch theme list</code> next to the built-ins. The user's directory wins
+          over a built-in with the same name.
+        </p>
+      </div>
+      <div class="duo">
+        <div class="prose">
+          <p>
+            <code>theme.toml</code> is the only required file. It names the scheme, the
+            wallpaper folder and every colour; the rest of the files are optional and
+            fall back to the theme's <code>base</code>.
+          </p>
+          <p>
+            Apply it with <code>yarch theme set ember</code>. The name is written to
+            <code>~/.config/yarch/theme</code> and <code>yarch apply</code> regenerates
+            everything the desktop loads.
+          </p>
+          <pre>yarch theme list          # available themes and the active one
+yarch theme set ember     # switch
+yarch theme menu          # SUPER+T, with colour swatches
+yarch theme next          # SUPER+SHIFT+T, cycle</pre>
+        </div>
+        <div class="code-card">
+          <div class="bar">~/.config/yarch/themes/ember/theme.toml</div>
+<pre>description = "Ember, a warm dark palette"
+scheme      = "dark"
+base        = "minimal"
+wallpapers  = "wallpapers"
+
+[colors]
+bg         = "#151110"
+bg_alt     = "#211a17"
+text       = "#e8ded4"
+text_dim   = "#a2938a"
+accent     = "#e0863c"
+on_accent  = "#151110"
+
+[terminal]
+background = "#151110"
+foreground = "#e8ded4"
+cursor     = "#e0863c"
+palette    = [
+  "#211a17", "#c96f5a", "#8aa46b", "#d9a441",
+  "#6f8fbf", "#a882bf", "#6fa8a0", "#d8cfc4",
+  "#7a6a60", "#e08a76", "#a8c084", "#f0c060",
+  "#8fa8d0", "#c8a0d8", "#90c8c0", "#f5efe8",
+]</pre>
+        </div>
+      </div>
+      <p class="small" style="margin-top:20px">
+        The full reference — every colour key, the optional tables and how inheritance
+        works — is in
+        <a href="https://github.com/yay99857/yarch/blob/main/docs/themes.md" style="color:var(--text-2)">docs/themes.md</a>.
+      </p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="container">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="index.html">
+          <span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5 25 23H18.6L16 18.7 13.4 23H7z" fill="#e68e0d"/></svg></span>
+          <span>yarch</span>
+        </a>
+        <p>Arch Linux for developers, with as little as possible on top. An independent distribution, MIT licensed.</p>
+      </div>
+      <div class="foot-col">
+        <h4>Docs</h4>
+        <a href="docs/install.html">Install</a>
+        <a href="docs/usage.html">Using Yarch</a>
+        <a href="themes.html">Themes</a>
+        <a href="plugins.html">Plugins</a>
+      </div>
+      <div class="foot-col">
+        <h4>Project</h4>
+        <a href="https://github.com/yay99857/yarch">GitHub</a>
+        <a href="https://github.com/yay99857/yarch/releases">Releases</a>
+        <a href="https://github.com/yay99857/yarch/blob/main/docs/ARCHITECTURE.md">Architecture</a>
+        <a href="https://github.com/yay99857/yarch/tree/main/registry">Plugin registry</a>
+        <a href="https://github.com/yay99857/yarch/blob/main/LICENSE">License (MIT)</a>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>Yarch 0.2.0 · early, and in daily use</span>
+      <span>Built on Arch Linux</span>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/js/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentation — Yarch</title>
+<meta name="description" content="Yarch documentation: install on a blank machine or on Arch, the keybinds and the yarch command, themes, plugins and updates.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f0f10">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="container head-inner">
+    <a class="brand" href="../index.html" aria-label="Yarch, home">
+      <span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5 25 23H18.6L16 18.7 13.4 23H7z" fill="#e68e0d"/></svg></span>
+      <span>yarch</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="index.html" aria-current="page">Docs</a>
+      <a href="../themes.html">Themes</a>
+      <a href="../plugins.html">Plugins</a>
+      <a class="ext" href="https://github.com/yay99857/yarch">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+    <a class="btn btn-primary btn-sm head-cta" href="install.html">Install</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-hero">
+    <div class="container page-hero-inner">
+      <p class="kicker">Documentation</p>
+      <h1>Yarch, from zero.</h1>
+      <p class="lead">
+        Everything from a blank disk to your own theme, in short pages. Yarch is Arch
+        underneath, so pacman, the AUR and the Arch Wiki all still apply.
+      </p>
+      <p class="page-hero-meta">
+        <span>Yarch 0.2.0</span>
+        <span>December 2026</span>
+        <span>x86_64</span>
+      </p>
+    </div>
+  </section>
+
+  <div class="container docs-wrap">
+    <aside class="docs-side">
+      <div class="side-group">
+        <p class="side-label">Start here</p>
+        <a href="index.html" class="on">Overview</a>
+        <a href="install.html">Install</a>
+        <a href="usage.html">Using Yarch</a>
+      </div>
+      <div class="side-group">
+        <p class="side-label">Reference</p>
+        <a href="../themes.html">Themes</a>
+        <a href="../plugins.html">Plugins</a>
+        <a href="https://github.com/yay99857/yarch/blob/main/docs/ARCHITECTURE.md">Architecture ↗</a>
+        <a href="https://github.com/yay99857/yarch/tree/main/registry">Registry ↗</a>
+      </div>
+    </aside>
+
+    <article class="prose">
+      <h2>Quick start</h2>
+      <p>
+        On an existing Arch system, as your normal user — this clones the repository to
+        <code>~/.local/share/yarch</code> and runs the installer:
+      </p>
+      <pre><code>curl -fsSL https://raw.githubusercontent.com/yay99857/yarch/main/install.sh | bash</code></pre>
+      <p>Then look around:</p>
+      <pre><code>yarch theme menu     # SUPER+T: the palettes, with colour swatches
+yarch doctor         # dependencies, fragments and the state layer
+yarch welcome        # the keybinds and commands worth knowing</code></pre>
+      <p>
+        On a blank machine, download the <a href="https://github.com/yay99857/yarch/releases/latest">latest ISO</a>
+        and follow the <a href="install.html#iso">install guide</a>. It asks a handful of
+        questions — keyboard, network, disk, user, encryption — and leaves you at a login
+        prompt with the desktop ready.
+      </p>
+
+      <div class="docs-cards">
+        <a class="dcard" href="install.html">
+          <span class="dcard-tag">01</span>
+          <h3>Install</h3>
+          <p>The ISO, the script for existing Arch systems, and what happens after the first boot.</p>
+        </a>
+        <a class="dcard" href="usage.html">
+          <span class="dcard-tag">02</span>
+          <h3>Using Yarch</h3>
+          <p>Keybinds, the <code>yarch</code> command, themes, wallpapers, apps and updates.</p>
+        </a>
+        <a class="dcard" href="../themes.html">
+          <span class="dcard-tag">03</span>
+          <h3>Themes</h3>
+          <p>Eighteen built-in palettes, what a theme controls, and how to write your own.</p>
+        </a>
+        <a class="dcard" href="../plugins.html">
+          <span class="dcard-tag">04</span>
+          <h3>Plugins</h3>
+          <p>The four built-ins, enabling plugins from a URL or the registry, and a skeleton.</p>
+        </a>
+      </div>
+
+      <h2>What <code>yarch</code> does</h2>
+      <p>
+        Yarch keeps three layers with one owner each. <code>yarch apply</code> merges the
+        project defaults, your overrides, the enabled plugins and the active theme into
+        the state layer, and that is what Hyprland, waybar, Ghostty, fuzzel, swaync and
+        the rest actually load.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Layer</th><th>Path</th><th>Owner</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Project</td>
+              <td><code>/usr/share/yarch</code> or <code>~/.local/share/yarch</code></td>
+              <td>This repository: the CLI, defaults, themes, plugins</td>
+            </tr>
+            <tr>
+              <td>User</td>
+              <td><code>~/.config/yarch</code>, <code>~/.config/hypr</code></td>
+              <td>You: your theme, plugins, overrides and dotfiles</td>
+            </tr>
+            <tr>
+              <td>State</td>
+              <td><code>~/.local/state/yarch</code></td>
+              <td>Generated by <code>yarch apply</code>; never edited</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Nothing on a machine edits the project layer, and nothing edits the state layer.
+        Updating is a package upgrade — or a <code>git pull</code> on a checkout — followed
+        by migrations and <code>yarch apply</code>. Your changes are never in the way.
+      </p>
+
+      <h2>Read the source</h2>
+      <p>The long-form documentation lives next to the code:</p>
+      <ul>
+        <li><a href="https://github.com/yay99857/yarch/blob/main/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a> — the layers, the layout and the contracts.</li>
+        <li><a href="https://github.com/yay99857/yarch/blob/main/docs/themes.md">docs/themes.md</a> — every colour key, optional tables, inheritance.</li>
+        <li><a href="https://github.com/yay99857/yarch/blob/main/docs/plugins.md">docs/plugins.md</a> — <code>plugin.toml</code>, bar placement, lookup order.</li>
+        <li><a href="https://github.com/yay99857/yarch/blob/main/iso/README.md">iso/README.md</a> — the installer, the ISO build and the VM tests.</li>
+        <li><a href="https://github.com/yay99857/yarch/blob/main/pkg/README.md">pkg/README.md</a> — packages and the signed <code>[yarch]</code> repository.</li>
+        <li><a href="https://github.com/yay99857/yarch/blob/main/install/README.md">install/README.md</a> — the script for existing Arch systems.</li>
+      </ul>
+
+      <h2>Status</h2>
+      <p>
+        Early. The desktop, themes, plugins and the CLI are in daily use. The ISO
+        installer, the packages and the snapshots are newer: read
+        <a href="install.html#notes">the install notes</a> before relying on them.
+      </p>
+
+      <div class="docs-meta">
+        <span>Last updated December 2026</span>
+        <span><a href="https://github.com/yay99857/yarch/blob/main/site/docs/index.html">Edit this page ↗</a></span>
+      </div>
+    </article>
+  </div>
+</main>
+
+<footer class="site-foot">
+  <div class="container">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="../index.html">
+          <span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5 25 23H18.6L16 18.7 13.4 23H7z" fill="#e68e0d"/></svg></span>
+          <span>yarch</span>
+        </a>
+        <p>Arch Linux for developers, with as little as possible on top. An independent distribution, MIT licensed.</p>
+      </div>
+      <div class="foot-col">
+        <h4>Docs</h4>
+        <a href="install.html">Install</a>
+        <a href="usage.html">Using Yarch</a>
+        <a href="../themes.html">Themes</a>
+        <a href="../plugins.html">Plugins</a>
+      </div>
+      <div class="foot-col">
+        <h4>Project</h4>
+        <a href="https://github.com/yay99857/yarch">GitHub</a>
+        <a href="https://github.com/yay99857/yarch/releases">Releases</a>
+        <a href="https://github.com/yay99857/yarch/blob/main/docs/ARCHITECTURE.md">Architecture</a>
+        <a href="https://github.com/yay99857/yarch/tree/main/registry">Plugin registry</a>
+        <a href="https://github.com/yay99857/yarch/blob/main/LICENSE">License (MIT)</a>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>Yarch 0.2.0 · early, and in daily use</span>
+      <span>Built on Arch Linux</span>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/js/site.js"></script>
+</body>
+</html>
