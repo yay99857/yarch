@@ -8,13 +8,14 @@ the layout is changed later, and applies the change to the running session.
   yarch keyboard menu               pick from the full, searchable list
 """
 
+import json
 import os
 import re
 import shutil
 import subprocess
 from pathlib import Path
 
-from yarch_cli.core import Problem, fuzzel, info
+from yarch_cli.core import Problem, fuzzel, info, warn
 
 VCONSOLE = Path("/etc/vconsole.conf")
 KBD_MODEL_MAP = Path("/usr/share/systemd/kbd-model-map")
@@ -83,6 +84,24 @@ def current():
     }
 
 
+def live():
+    """What the running Hyprland session reports, or None outside a session."""
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") or not shutil.which("hyprctl"):
+        return None
+    result = subprocess.run(["hyprctl", "devices", "-j"], capture_output=True, text=True)
+    if result.returncode != 0:
+        return None
+    try:
+        keyboards = json.loads(result.stdout).get("keyboards") or []
+    except (ValueError, AttributeError):
+        return None
+    keyboard = next((k for k in keyboards if k.get("main")), keyboards[0] if keyboards else None)
+    if not keyboard:
+        return None
+    return {"layout": keyboard.get("layout", ""), "model": keyboard.get("model", ""),
+            "variant": keyboard.get("variant", "")}
+
+
 def _write_vconsole(keymap, layout, model, variant, options):
     """Replace KEYMAP and the XKB* keys the desktop reads; keep everything else."""
     try:
@@ -113,14 +132,35 @@ def _write_vconsole(keymap, layout, model, variant, options):
         raise Problem(f"could not write {VCONSOLE}")
 
 
+def _lua_string(value):
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def _apply_live(layout, model, variant, options):
-    """Tell the running Hyprland session, when there is one."""
-    if not shutil.which("hyprctl"):
-        return
-    for key, value in (("input:kb_layout", layout), ("input:kb_model", model),
-                       ("input:kb_variant", variant), ("input:kb_options", options)):
-        subprocess.run(["hyprctl", "keyword", key, value],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    """Apply to the running Hyprland session, when there is one.
+
+    Hyprland 0.57 answers `hyprctl keyword input:kb_layout ...` with "unknown
+    request"; the Lua API accepts it and reconfigures the keyboards that already
+    exist. Older sessions still get the keyword fallback.
+    """
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") or not shutil.which("hyprctl"):
+        return False
+    code = ("hl.config({ input = { kb_layout = %s, kb_model = %s, "
+            "kb_variant = %s, kb_options = %s } })" % tuple(
+                _lua_string(value) for value in (layout, model, variant, options)))
+    result = subprocess.run(["hyprctl", "eval", code], capture_output=True, text=True)
+    if result.returncode == 0:
+        return True
+    if "unknown request" in f"{result.stdout}{result.stderr}":
+        # A Hyprland without the Lua API: the old keyword path.
+        for key, value in (("input:kb_layout", layout), ("input:kb_model", model),
+                           ("input:kb_variant", variant), ("input:kb_options", options)):
+            subprocess.run(["hyprctl", "keyword", key, value],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    warn(f"could not apply the layout to the running session: "
+         f"{(result.stderr or result.stdout).strip()}")
+    return False
 
 
 def set_keymap(keymap):
@@ -141,7 +181,13 @@ def set_keymap(keymap):
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except FileNotFoundError:
         pass
-    _apply_live(layout, model, variant, options)
+    applied = _apply_live(layout, model, variant, options)
+    running = live() if applied else None
+    if applied and running and running["layout"] and running["layout"] != layout:
+        warn(f"the running session still reports '{running['layout']}'; "
+             "log out and back in to apply the change")
+    elif not applied:
+        info("the layout is saved for the next login")
 
     desktop = layout + (f"/{variant}" if variant else "")
     detail = f"desktop {desktop}" + (f", model {model}" if model else "")
@@ -173,4 +219,8 @@ def cmd_keyboard(args):
         now = current()
         desktop = now["layout"] + (f"/{now['variant']}" if now["variant"] else "")
         print(f"console  {now['keymap']}")
-        print(f"desktop  {desktop}" + (f"  model {now['model']}" if now["model"] else ""))
+        print(f"saved    {desktop}" + (f"  model {now['model']}" if now["model"] else ""))
+        running = live()
+        if running:
+            live_desktop = running["layout"] + (f"/{running['variant']}" if running["variant"] else "")
+            print(f"live     {live_desktop}" + (f"  model {running['model']}" if running["model"] else ""))
