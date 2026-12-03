@@ -143,7 +143,9 @@ def write_files(files):
     for path, content in files.items():
         if not path.is_file() or path.read_text() != content:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content)
+            tmp = path.with_name(f".{path.name}.yarch-tmp")
+            tmp.write_text(content)
+            tmp.replace(path)
             changed.append(path)
     if WAYBAR_OUT.is_dir():
         for stale in WAYBAR_OUT.iterdir():
