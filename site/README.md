@@ -55,7 +55,21 @@ wallpaper.
   themes page; both pages work without it.
 - House style: lowercase `yarch`, `SUPER`+`Key` in `<kbd>`, commands in `<code>`.
 
-## Deploy
+## Publishing
 
-Upload `site/` to any static host (GitHub Pages, Netlify, an nginx directory).
-There is nothing to build.
+The site is live at **https://yay99857.github.io/yarch/**.
+
+GitHub Pages serves the `gh-pages` branch, which holds this directory at its root
+plus a `.nojekyll` file. GitHub Actions is not available on this account, so
+publishing is a plain branch push:
+
+```sh
+site/publish.sh
+```
+
+That copies the committed `site/` tree into a fresh `gh-pages` commit and
+force-pushes it; Pages rebuilds within a minute. Commit your changes to `site/`
+first — the script refuses to publish a dirty tree.
+
+The site can still be uploaded anywhere else as-is: it is static and every link
+is relative.
