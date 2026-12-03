@@ -18,6 +18,7 @@ package() {
     done
     install -m644 "$src/version" "$dest/version"
     find "$dest" -name __pycache__ -prune -exec rm -rf {} +
+    find "$dest" -type d -exec chmod 755 {} +
     ln -s /usr/share/yarch/bin/yarch "$pkgdir/usr/bin/yarch"
     install -Dm644 "$src/LICENSE" "$pkgdir/usr/share/licenses/yarch/LICENSE"
 }
