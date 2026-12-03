@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plugins — Yarch</title>
+<meta name="description" content="Yarch plugins: clipboard, weather, agent usage and streamers, plus enabling plugins from a URL or the registry and writing your own.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f0f10">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="container head-inner">
+    <a class="brand" href="index.html" aria-label="Yarch, home">
+      <span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5 25 23H18.6L16 18.7 13.4 23H7z" fill="#e68e0d"/></svg></span>
+      <span>yarch</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="docs/index.html">Docs</a>
+      <a href="themes.html">Themes</a>
+      <a href="plugins.html" aria-current="page">Plugins</a>
+      <a class="ext" href="https://github.com/yay99857/yarch">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+    <a class="btn btn-primary btn-sm head-cta" href="docs/install.html">Install</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-hero">
+    <div class="container page-hero-inner">
+      <p class="kicker">Reference</p>
+      <h1>Plugins</h1>
+      <p class="lead">
+        The base stays small. A plugin adds one thing: a bar module, a keybind, a command.
+        Every one is a folder you can read, enabling it sets up what it needs, and
+        removing it cleans up after itself.
+      </p>
+      <p class="page-hero-meta">
+        <span>4 built-in</span>
+        <span>Bar modules, binds, commands</span>
+        <span>Registry and git URLs</span>
+      </p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:44px">
+    <div class="container">
+      <div class="pgrid">
+        <article class="pcard">
+          <h2>clipboard</h2>
+          <p>Clipboard history with a fuzzel picker. <kbd>SUPER</kbd>+<kbd>V</kbd> or <kbd>SUPER</kbd>+<kbd>C</kbd> opens the list; <kbd>SUPER</kbd>+<kbd>SHIFT</kbd>+<kbd>C</kbd> deletes an entry.</p>
+          <div class="pmeta">
+            <span>cliphist</span><span>wl-clipboard</span><span>fuzzel</span><span>clip-menu</span>
+          </div>
+        </article>
+        <article class="pcard">
+          <h2>weather</h2>
+          <p>Current conditions from wttr.in on the desktop widget, refreshed every 30 minutes.</p>
+          <div class="pmeta">
+            <span>desktop bar</span><span>custom/weather</span><span>curl</span><span>jq</span>
+          </div>
+        </article>
+        <article class="pcard">
+          <h2>agent-usage</h2>
+          <p>Claude Code and Antigravity usage in the topbar, so you see the session before it runs out. Click for the current window; scroll to switch agents.</p>
+          <div class="pmeta">
+            <span>top bar</span><span>custom/agent-usage</span><span>python</span>
+          </div>
+        </article>
+        <article class="pcard">
+          <h2>streamers</h2>
+          <p>Who is live on Twitch and Kick, in the topbar, with a tooltip for the current stream.</p>
+          <div class="pmeta">
+            <span>top bar</span><span>custom/streamers</span><span>python</span>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="duo">
+        <div class="prose">
+          <h2>Enable and remove</h2>
+          <p>
+            <code>yarch plugin add</code> installs the packages the plugin declares, links
+            its scripts into <code>~/.local/bin</code>, adds its bar module and keybinds,
+            and applies the desktop. <code>yarch plugin remove</code> reverses the visible
+            parts and stops loading it.
+          </p>
+          <p>
+            The enabled plugins are listed in <code>~/.config/yarch/plugins.txt</code>, one
+            per line. That file's order is the order of the modules in the bar. Plugins
+            that came from a URL or the registry keep their clone under
+            <code>vendor/</code> and can be refreshed with <code>yarch plugin update</code>.
+          </p>
+        </div>
+        <div class="code-card">
+          <div class="bar">yarch plugin</div>
+<pre><span class="c"># what is available, and what is enabled</span>
+yarch plugin list
+
+<span class="c"># a built-in by name</span>
+yarch plugin add clipboard
+
+<span class="c"># a git repository, or a registry id</span>
+yarch plugin add https://github.com/you/yarch-thing.git
+
+<span class="c"># turn one off again</span>
+yarch plugin remove clipboard</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="prose">
+        <h2>Where plugins come from</h2>
+        <p>Yarch looks in three places, the first one winning:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Location</th><th>Owner</th><th>Used for</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>~/.config/yarch/plugins/</code></td><td>You</td><td>Your own plugins; wins over a built-in with the same name.</td></tr>
+              <tr><td><code>$YARCH_PATH/plugins/</code></td><td>The project</td><td>The built-ins: clipboard, weather, agent-usage, streamers.</td></tr>
+              <tr><td><code>$YARCH_PATH/vendor/</code></td><td>Cloned by Yarch</td><td>Plugins installed from a URL or the registry.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          The <a href="https://github.com/yay99857/yarch/tree/main/registry">registry</a>
+          is a JSON file of approved plugins with a validator, so
+          <code>yarch plugin add &lt;id&gt;</code> works without a URL. Everything there is
+          a normal git repository: publishing means opening a pull request.
+        </p>
+
+        <h2>Write your own</h2>
+        <p>
+          <code>yarch plugin new my-plugin</code> creates the skeleton in your user layer.
+          A plugin that only adds keybinds needs little more than <code>plugin.toml</code>
+          and <code>hypr.lua</code>; one that adds a bar module also ships
+          <code>waybar.jsonc</code> and <code>waybar.css</code>.
+        </p>
+        <div class="code-card">
+          <div class="bar">my-plugin/</div>
+<pre>plugin.toml     required: what it is and what it needs
+waybar.jsonc    module definitions, as { "custom/my-module": { ... } }
+waybar.css      styles for those modules
+bin/            scripts; the ones listed in <span class="a">bin</span> go on PATH
+hypr.lua        optional: binds and window rules</pre>
+        </div>
+        <div class="code-card" style="margin-top:18px">
+          <div class="bar">my-plugin/plugin.toml</div>
+<pre>description = "Battery time remaining in the topbar"
+packages    = ["upower"]
+bin         = ["battery"]
+
+[[waybar]]
+bar    = "main"
+slot   = "right"
+module = "custom/battery"
+before = "pulseaudio"</pre>
+        </div>
+        <p style="margin-top:18px">
+          Bar modules are placed with <code>before</code> or <code>after</code>; with
+          neither they go to the end of the slot. Packages are installed with yay when the
+          plugin is added, and <code>yarch doctor</code> reports them when they are missing.
+          Scripts in <code>bin/</code> that are only used by waybar do not need to be
+          listed.
+        </p>
+        <p>
+          The full reference — every key, the waybar anchors that exist in each base bar,
+          and the lookup order — is in
+          <a href="https://github.com/yay99857/yarch/blob/main/docs/plugins.md">docs/plugins.md</a>.
+          Before opening a pull request, run
+          <a href="https://github.com/yay99857/yarch/blob/main/registry/validate.py">registry/validate.py</a>
+          on the plugin directory.
+        </p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="container">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="index.html">
+          <span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5 25 23H18.6L16 18.7 13.4 23H7z" fill="#e68e0d"/></svg></span>
+          <span>yarch</span>
+        </a>
+        <p>Arch Linux for developers, with as little as possible on top. An independent distribution, MIT licensed.</p>
+      </div>
+      <div class="foot-col">
+        <h4>Docs</h4>
+        <a href="docs/install.html">Install</a>
+        <a href="docs/usage.html">Using Yarch</a>
+        <a href="themes.html">Themes</a>
+        <a href="plugins.html">Plugins</a>
+      </div>
+      <div class="foot-col">
+        <h4>Project</h4>
+        <a href="https://github.com/yay99857/yarch">GitHub</a>
+        <a href="https://github.com/yay99857/yarch/releases">Releases</a>
+        <a href="https://github.com/yay99857/yarch/blob/main/docs/ARCHITECTURE.md">Architecture</a>
+        <a href="https://github.com/yay99857/yarch/tree/main/registry">Plugin registry</a>
+        <a href="https://github.com/yay99857/yarch/blob/main/LICENSE">License (MIT)</a>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>Yarch 0.2.0 · early, and in daily use</span>
+      <span>Built on Arch Linux</span>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/js/site.js"></script>
+</body>
+</html>

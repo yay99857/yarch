@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install — Yarch</title>
+<meta name="description" content="Install Yarch from the ISO on a blank machine, or add the desktop to an existing Arch Linux system with one command.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f0f10">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="container head-inner">
+    <a class="brand" href="../index.html" aria-label="Yarch, home">
+      <span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5 25 23H18.6L16 18.7 13.4 23H7z" fill="#e68e0d"/></svg></span>
+      <span>yarch</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="index.html" aria-current="page">Docs</a>
+      <a href="../themes.html">Themes</a>
+      <a href="../plugins.html">Plugins</a>
+      <a class="ext" href="https://github.com/yay99857/yarch">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+    <a class="btn btn-primary btn-sm head-cta" href="install.html">Install</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-hero">
+    <div class="container page-hero-inner">
+      <p class="kicker">Install</p>
+      <h1>Two ways in.</h1>
+      <p class="lead">
+        The ISO boots a blank machine straight into the installer. The script adds the
+        desktop to the Arch system you already run. Either way you get the same project
+        layer and the same <code>yarch</code> command.
+      </p>
+      <p class="page-hero-meta">
+        <span>x86_64</span>
+        <span>UEFI or BIOS</span>
+        <span>About 15 minutes</span>
+      </p>
+    </div>
+  </section>
+
+  <div class="container docs-wrap">
+    <aside class="docs-side">
+      <div class="side-group">
+        <p class="side-label">Start here</p>
+        <a href="index.html">Overview</a>
+        <a href="install.html" class="on">Install</a>
+        <a href="usage.html">Using Yarch</a>
+      </div>
+      <div class="side-group">
+        <p class="side-label">Reference</p>
+        <a href="../themes.html">Themes</a>
+        <a href="../plugins.html">Plugins</a>
+        <a href="https://github.com/yay99857/yarch/blob/main/docs/ARCHITECTURE.md">Architecture ↗</a>
+        <a href="https://github.com/yay99857/yarch/tree/main/registry">Registry ↗</a>
+      </div>
+    </aside>
+
+    <article class="prose">
+      <h2 id="iso">On a blank machine</h2>
+      <p>
+        The ISO is the whole distribution: it boots into <code>yarch-install</code>, asks
+        a handful of questions and writes a working system to the disk. There is no
+        separate live desktop to learn — the installed system is the point.
+      </p>
+
+      <h3>Download</h3>
+      <p>
+        Every release publishes the image, its SHA-256 checksum and a detached signature
+        next to it. The latest is <strong>v0.2.0</strong>, built on 3 December 2026.
+      </p>
+      <ul>
+        <li><a href="https://github.com/yay99857/yarch/releases/download/v0.2.0/yarch-2026.12.03-x86_64.iso">yarch-2026.12.03-x86_64.iso</a> — 1.4 GB</li>
+        <li><a href="https://github.com/yay99857/yarch/releases/download/v0.2.0/yarch-2026.12.03-x86_64.iso.sha256">SHA-256 checksum</a> and <a href="https://github.com/yay99857/yarch/releases/download/v0.2.0/yarch-2026.12.03-x86_64.iso.asc">detached signature</a></li>
+        <li><a href="https://github.com/yay99857/yarch/releases">All releases and package builds</a></li>
+      </ul>
+
+      <h3>What the installer asks</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Question</th><th>What it means</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Keyboard</td>
+              <td>The console keymap, from a searchable list. The desktop layout follows it: <code>br-abnt2</code> becomes <code>br</code>/<code>abnt2</code>.</td>
+            </tr>
+            <tr>
+              <td>Network</td>
+              <td>Ethernet just works. Without it there is a Wi-Fi menu; the network you join is saved for the installed system, password included.</td>
+            </tr>
+            <tr>
+              <td>Disk use</td>
+              <td><strong>Erase</strong>, <strong>alongside</strong> another system, or <strong>manual</strong> partitions.</td>
+            </tr>
+            <tr>
+              <td>Boot loader</td>
+              <td>systemd-boot for Yarch alone, or GRUB, which also boots other systems. BIOS always uses GRUB.</td>
+            </tr>
+            <tr>
+              <td>User</td>
+              <td>Name and password.</td>
+            </tr>
+            <tr>
+              <td>Encryption</td>
+              <td>LUKS2, on by default. The passphrase can be the user password.</td>
+            </tr>
+            <tr>
+              <td>Hostname, timezone, formats</td>
+              <td>Preselected from the network and the timezone; the language stays English, dates and units follow the country.</td>
+            </tr>
+            <tr>
+              <td>Dotfiles</td>
+              <td>Optional git URL, applied with chezmoi before the first login.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>The three disk modes</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Mode</th><th>Result</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>erase</td>
+              <td>Formats the whole disk. 2 GiB ESP mounted at <code>/boot</code>, the rest is btrfs root. With GRUB, a separate 2 GiB ext4 <code>/boot</code> is added.</td>
+            </tr>
+            <tr>
+              <td>alongside</td>
+              <td>Installs into the largest free region and keeps the systems already there. Needs at least 22 GiB free, 23 GiB if the installer also has to create the ESP. GRUB boots both.</td>
+            </tr>
+            <tr>
+              <td>manual</td>
+              <td>You pick the ESP, <code>/boot</code> and root from existing partitions, and can keep an existing <code>/home</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        A disk that already holds a system is shown as such, is never preselected when
+        another disk can be picked, and has to be named one last time before anything is
+        written. Nothing is written before the final confirmation.
+      </p>
+
+      <h3>What you get</h3>
+      <ul>
+        <li>btrfs root with <code>zstd</code> compression and a snapshot before every update. Every snapshot is a boot menu entry, so yesterday's system is one reboot away.</li>
+        <li>Optional LUKS2 full-disk encryption, with the passphrase chosen during setup.</li>
+        <li>Firmware, graphics and audio drivers for the hardware detected, including laptop codec profiles.</li>
+        <li>The Wi-Fi you joined during the install, already configured after the first boot.</li>
+        <li>greetd and tuigreet as the login screen; Hyprland, the bar and the desktop start at login.</li>
+        <li>Your dotfiles repository applied, if you gave one.</li>
+      </ul>
+
+      <h3>Build it yourself</h3>
+      <p>
+        If you would rather build it, the only requirement on the host is
+        <code>podman</code> or <code>docker</code>. The build produces the image and its
+        checksum in <code>iso/out/</code>.
+      </p>
+      <pre><code>iso/build.sh                            # the normal ISO
+iso/build.sh --offline                  # carry every package: no network needed
+iso/build.sh --config ~/my-yarch.conf   # embed preseeded answers
+iso/build.sh --signed                   # for a signed [yarch] repository</code></pre>
+      <p>
+        To try it first, <code>iso/test.sh</code> boots the newest ISO in QEMU with a
+        throwaway disk — UEFI by default, <code>--bios</code> for legacy,
+        <code>--dual</code> for a fake Windows disk.
+      </p>
+
+      <h3>Write it to a USB stick</h3>
+      <p>
+        Find the stick with <code>lsblk</code>: it is the whole device, for example
+        <code>/dev/sdX</code>, not a partition. Then check the checksum and write.
+      </p>
+      <pre><code>sha256sum -c iso/out/yarch-*.iso.sha256
+sudo dd if=iso/out/yarch-2026.12.03-x86_64.iso of=/dev/sdX \
+    bs=4M conv=fsync oflag=direct status=progress</code></pre>
+      <div class="note warn">
+        <strong>This overwrites the whole stick.</strong> Writing to the wrong device
+        destroys its data. Check the device name twice before pressing Enter.
+      </div>
+      <p>
+        Boot the stick and choose <strong>Yarch Installer</strong> in the boot menu. For a
+        plain live shell, add <code>yarch.noinstall</code> to the kernel command line and
+        run <code>yarch-install</code> by hand whenever you like.
+      </p>
+
+      <h2 id="arch">On an existing Arch system</h2>
+      <p>
+        Run this as your normal user. It needs an x86_64 Arch installation, installs
+        <code>git</code> if it is missing, and asks for sudo only for pacman and services.
+      </p>
+      <pre><code>curl -fsSL https://raw.githubusercontent.com/yay99857/yarch/main/install.sh | bash</code></pre>
+      <p>
+        To see every command without changing anything, pipe the same script to
+        <code>YARCH_DRY_RUN=1 bash</code>. From a checkout you can run the installer
+        directly:
+      </p>
+      <pre><code>bash install/all.sh                   # uses this checkout as YARCH_PATH
+YARCH_DRY_RUN=1 bash install/all.sh   # print what it would do</code></pre>
+      <p>
+        It clones the repository to <code>~/.local/share/yarch</code> (or fast-forwards
+        an existing clone), installs the package lists, seeds <code>~/.config</code> once,
+        and applies the desktop. Rerunning it is always safe: packages already installed
+        are skipped and files already in <code>~/.config</code> are never overwritten.
+      </p>
+
+      <h3>Useful variables</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Variable</th><th>Default</th><th>Effect</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>YARCH_THEME</code></td><td><code>retro</code></td><td>The initial theme, written only if none is set.</td></tr>
+            <tr><td><code>YARCH_DOTFILES</code></td><td>empty</td><td>A git URL applied with chezmoi.</td></tr>
+            <tr><td><code>YARCH_ARTCRAFT</code></td><td>empty</td><td>ArtCraft app ids separated by commas, or <code>all</code>.</td></tr>
+            <tr><td><code>YARCH_DRY_RUN</code></td><td><code>0</code></td><td><code>1</code> prints every command and changes nothing.</td></tr>
+            <tr><td><code>YARCH_VERBOSE</code></td><td><code>0</code></td><td><code>1</code> also shows the step output on the terminal.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        To set up a second user on a machine that is already Yarch, run
+        <code>YARCH_USER_ONLY=1 bash /usr/share/yarch/install/all.sh</code> as that user:
+        it seeds the user layer and applies the desktop, and never calls sudo.
+      </p>
+
+      <h2 id="after">After the first boot</h2>
+      <ol>
+        <li>Log in at the greetd prompt; Hyprland, the bar and notifications start with the session.</li>
+        <li><kbd>SUPER</kbd>+<kbd>Return</kbd> opens Ghostty. <kbd>SUPER</kbd>+<kbd>Space</kbd> is the launcher; <kbd>SUPER</kbd>+<kbd>/</kbd> searches every shortcut.</li>
+        <li>Pick a theme: <kbd>SUPER</kbd>+<kbd>T</kbd>, or <code>yarch theme set matte-black</code>.</li>
+        <li>Run <code>yarch doctor</code> and then <code>yarch update</code>.</li>
+        <li>Optional: <kbd>SUPER</kbd>+<kbd>ALT</kbd>+<kbd>Space</kbd> opens the Yarch menu, where the recommended apps are installed by category.</li>
+        <li>Optional: <code>yarch dotfiles https://github.com/you/dotfiles</code> applies your own configuration.</li>
+      </ol>
+
+      <h2 id="updates">Updates and snapshots</h2>
+      <p>
+        Yarch itself updates as ordinary pacman packages from its own signed
+        <code>[yarch]</code> repository. <code>yarch update</code> runs the system upgrade,
+        applies pending migrations and re-applies the desktop:
+      </p>
+      <pre><code>yarch update     # pacman -Syu on a package install, git pull on a checkout
+yarch apply      # regenerate the state layer and reload the desktop
+yarch doctor     # check dependencies, fragments and the theme</code></pre>
+      <p>
+        Snapshots are taken before every update and listed in the boot menu. To undo a bad
+        one: reboot, pick the snapshot, check that the system is fine, then
+        <code>sudo yarch-snapshot rollback</code> and reboot. <code>yarch-snapshot list</code>
+        shows them from a terminal.
+      </p>
+
+      <h2 id="notes">Before you rely on it</h2>
+      <div class="note">
+        <strong>Yarch is early.</strong> The desktop, themes, plugins and the CLI are in
+        daily use. The ISO installer, the packages and the snapshots are newer: read
+        <a href="https://github.com/yay99857/yarch/blob/main/iso/README.md">iso/README.md</a>
+        and <a href="https://github.com/yay99857/yarch/blob/main/pkg/README.md">pkg/README.md</a>
+        for how they work and what is deliberately left out.
+      </div>
+
+      <div class="docs-meta">
+        <span>Last updated December 2026</span>
+        <span><a href="https://github.com/yay99857/yarch/blob/main/site/docs/install.html">Edit this page ↗</a></span>
+      </div>
+    </article>
+  </div>
+</main>
+
+<footer class="site-foot">
+  <div class="container">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="../index.html">
+          <span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5 25 23H18.6L16 18.7 13.4 23H7z" fill="#e68e0d"/></svg></span>
+          <span>yarch</span>
+        </a>
+        <p>Arch Linux for developers, with as little as possible on top. An independent distribution, MIT licensed.</p>
+      </div>
+      <div class="foot-col">
+        <h4>Docs</h4>
+        <a href="install.html">Install</a>
+        <a href="usage.html">Using Yarch</a>
+        <a href="../themes.html">Themes</a>
+        <a href="../plugins.html">Plugins</a>
+      </div>
+      <div class="foot-col">
+        <h4>Project</h4>
+        <a href="https://github.com/yay99857/yarch">GitHub</a>
+        <a href="https://github.com/yay99857/yarch/releases">Releases</a>
+        <a href="https://github.com/yay99857/yarch/blob/main/docs/ARCHITECTURE.md">Architecture</a>
+        <a href="https://github.com/yay99857/yarch/tree/main/registry">Plugin registry</a>
+        <a href="https://github.com/yay99857/yarch/blob/main/LICENSE">License (MIT)</a>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>Yarch 0.2.0 · early, and in daily use</span>
+      <span>Built on Arch Linux</span>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/js/site.js"></script>
+</body>
+</html>

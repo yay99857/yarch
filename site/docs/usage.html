@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Using Yarch — Yarch</title>
+<meta name="description" content="Yarch keybinds, the yarch command, themes, wallpapers, plugins, apps, updates and dotfiles.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f0f10">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="container head-inner">
+    <a class="brand" href="../index.html" aria-label="Yarch, home">
+      <span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5 25 23H18.6L16 18.7 13.4 23H7z" fill="#e68e0d"/></svg></span>
+      <span>yarch</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="index.html" aria-current="page">Docs</a>
+      <a href="../themes.html">Themes</a>
+      <a href="../plugins.html">Plugins</a>
+      <a class="ext" href="https://github.com/yay99857/yarch">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+    <a class="btn btn-primary btn-sm head-cta" href="install.html">Install</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-hero">
+    <div class="container page-hero-inner">
+      <p class="kicker">Using Yarch</p>
+      <h1>The whole desktop, one command away.</h1>
+      <p class="lead">
+        The desktop is small on purpose. These are the keys and commands that matter —
+        the rest is in <code>yarch keybinds</code>, which searches the live shortcuts.
+      </p>
+      <p class="page-hero-meta">
+        <span>Hyprland</span>
+        <span>waybar</span>
+        <span>Ghostty</span>
+      </p>
+    </div>
+  </section>
+
+  <div class="container docs-wrap">
+    <aside class="docs-side">
+      <div class="side-group">
+        <p class="side-label">Start here</p>
+        <a href="index.html">Overview</a>
+        <a href="install.html">Install</a>
+        <a href="usage.html" class="on">Using Yarch</a>
+      </div>
+      <div class="side-group">
+        <p class="side-label">Reference</p>
+        <a href="../themes.html">Themes</a>
+        <a href="../plugins.html">Plugins</a>
+        <a href="https://github.com/yay99857/yarch/blob/main/docs/ARCHITECTURE.md">Architecture ↗</a>
+        <a href="https://github.com/yay99857/yarch/tree/main/registry">Registry ↗</a>
+      </div>
+    </aside>
+
+    <article class="prose">
+      <h2>The first five minutes</h2>
+      <ul>
+        <li><kbd>SUPER</kbd>+<kbd>Return</kbd> opens the terminal. <kbd>SUPER</kbd>+<kbd>Space</kbd> opens the launcher.</li>
+        <li><kbd>SUPER</kbd>+<kbd>/</kbd> searches every Hyprland shortcut, live. It is the fastest way to learn the rest.</li>
+        <li><kbd>SUPER</kbd>+<kbd>T</kbd> opens the theme picker with colour swatches. Try a few; the desktop, bar, terminal and apps change together.</li>
+        <li><kbd>SUPER</kbd>+<kbd>ALT</kbd>+<kbd>Space</kbd> is the Yarch menu: appearance, capture, install apps, system.</li>
+        <li><kbd>SUPER</kbd>+<kbd>SHIFT</kbd>+<kbd>E</kbd> is the power menu: lock, suspend, log out, reboot, shut down.</li>
+      </ul>
+
+      <h2>Keys</h2>
+      <p>
+        <kbd>SUPER</kbd> is the Windows or Command key. The arrow keys focus windows;
+        <kbd>H</kbd>, <kbd>K</kbd> and <kbd>L</kbd> work as directions too.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Keys</th><th>Action</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><kbd>SUPER</kbd>+<kbd>Return</kbd></td><td>Terminal</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>Space</kbd></td><td>Launcher (<kbd>SUPER</kbd>+<kbd>D</kbd> too)</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>ALT</kbd>+<kbd>Space</kbd></td><td>The Yarch menu</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>/</kbd></td><td>Search keybinds</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>T</kbd></td><td>Theme picker</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>SHIFT</kbd>+<kbd>T</kbd></td><td>Next theme</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>W</kbd></td><td>Next wallpaper</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>SHIFT</kbd>+<kbd>W</kbd></td><td>Visual wallpaper picker</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>E</kbd></td><td>File manager</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>B</kbd></td><td>Browser</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>Q</kbd></td><td>Close the active window</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>F</kbd></td><td>Fullscreen (<kbd>SUPER</kbd>+<kbd>SHIFT</kbd>+<kbd>M</kbd> maximize)</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>SHIFT</kbd>+<kbd>V</kbd></td><td>Float the active window</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>J</kbd></td><td>Toggle the split direction</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>P</kbd></td><td>Toggle pseudo-tiling</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>arrows</kbd></td><td>Focus a window</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>SHIFT</kbd>+<kbd>arrows</kbd></td><td>Move a window</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>CTRL</kbd>+<kbd>arrows</kbd></td><td>Resize a window</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>1</kbd>…<kbd>9</kbd></td><td>Switch workspace</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>SHIFT</kbd>+<kbd>1</kbd>…<kbd>9</kbd></td><td>Move the window to a workspace</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>`</kbd></td><td>Scratchpad (<kbd>SHIFT</kbd> moves the window there)</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>N</kbd></td><td>Wi-Fi</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>M</kbd></td><td>Bluetooth</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>SHIFT</kbd>+<kbd>N</kbd></td><td>Notification center</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>Escape</kbd></td><td>Lock the screen</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>SHIFT</kbd>+<kbd>E</kbd></td><td>Power menu</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>SHIFT</kbd>+<kbd>R</kbd></td><td>Reload Hyprland and the bar</td></tr>
+            <tr><td><kbd>Print</kbd></td><td>Screenshot a region and annotate it</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>SHIFT</kbd>+<kbd>Print</kbd></td><td>Screenshot the screen to the clipboard</td></tr>
+            <tr><td><kbd>SUPER</kbd>+<kbd>.</kbd></td><td>Pick a colour from the screen</td></tr>
+            <tr><td><kbd>CTRL</kbd>+<kbd>ALT</kbd>+<kbd>P</kbd></td><td>Forward <kbd>SUPER</kbd> shortcuts to a VM or remote window</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Mouse: <kbd>SUPER</kbd>+drag moves a window, <kbd>SUPER</kbd>+right-drag resizes
+        it. Scrolling on the desktop switches workspaces; on the bar it adjusts the volume.
+      </p>
+
+      <h2>The <code>yarch</code> command</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Command</th><th>What it does</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>yarch theme list | current | set &lt;name&gt; | next | menu</code></td><td>Switch the whole desktop palette.</td></tr>
+            <tr><td><code>yarch wallpaper list | next | prev | random | menu | set &lt;file&gt;</code></td><td>Rotate or pick a wallpaper from the theme's folder.</td></tr>
+            <tr><td><code>yarch plugin list | add | remove</code></td><td>Manage the optional features.</td></tr>
+            <tr><td><code>yarch plugin new &lt;name&gt;</code></td><td>Create a plugin skeleton in your user layer.</td></tr>
+            <tr><td><code>yarch keybinds</code></td><td>Search the live shortcuts.</td></tr>
+            <tr><td><code>yarch menu</code></td><td>The hierarchical Yarch menu.</td></tr>
+            <tr><td><code>yarch power</code></td><td>Lock, suspend, log out, reboot, shut down.</td></tr>
+            <tr><td><code>yarch apps list | add &lt;id&gt; | menu</code></td><td>Recommended apps by category; nothing is installed until chosen.</td></tr>
+            <tr><td><code>yarch artcraft list | add &lt;app&gt;</code></td><td>The optional ArtCraft creative apps.</td></tr>
+            <tr><td><code>yarch apply</code></td><td>Regenerate the state layer and reload the desktop.</td></tr>
+            <tr><td><code>yarch update</code></td><td>Upgrade, run migrations, re-apply.</td></tr>
+            <tr><td><code>yarch doctor</code></td><td>Check dependencies and fragments; exits 1 if something is wrong.</td></tr>
+            <tr><td><code>yarch dotfiles &lt;git-url&gt;</code></td><td>Apply your dotfiles repository with chezmoi.</td></tr>
+            <tr><td><code>yarch osd volume | brightness</code></td><td>Adjust volume or brightness with an on-screen display.</td></tr>
+            <tr><td><code>yarch agents</code></td><td>Write the Claude Code skills and MCP servers for Yarch and ArtCraft.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Themes and wallpapers</h2>
+      <p>
+        A theme restyles Hyprland, waybar, swaync, Ghostty, fuzzel, hyprlock, GTK and Qt
+        at once. The active name is in <code>~/.config/yarch/theme</code>; your own themes
+        in <code>~/.config/yarch/themes/&lt;name&gt;/</code> win over a built-in with the
+        same name.
+      </p>
+      <pre><code>yarch theme set matte-black
+yarch theme next                 # SUPER+SHIFT+T
+yarch wallpaper menu             # SUPER+SHIFT+W, a visual grid
+yarch wallpaper next             # SUPER+W</code></pre>
+      <p>
+        Every theme carries its own wallpapers; <code>yarch wallpaper random</code> picks
+        from the active theme's folder. The full catalogue is on the
+        <a href="../themes.html">themes page</a>.
+      </p>
+
+      <h2>Plugins</h2>
+      <p>
+        The base stays small; a plugin adds one thing. Enabling one installs its packages,
+        links its scripts on <code>PATH</code> and adds its bar module and binds. Removing
+        it takes them back out.
+      </p>
+      <pre><code>yarch plugin list                # available, and which are enabled
+yarch plugin add clipboard       # a built-in by name
+yarch plugin add https://example.com/someone/yarch-thing.git
+yarch plugin remove clipboard</code></pre>
+      <p>
+        Enabled plugins live in <code>~/.config/yarch/plugins.txt</code>, one per line, and
+        that file's order is the order of the modules in the bar. Your own plugins go in
+        <code>~/.config/yarch/plugins/</code>. See <a href="../plugins.html">plugins</a>
+        for the four built-ins and how to write one.
+      </p>
+
+      <h2>Apps</h2>
+      <p>
+        <kbd>SUPER</kbd>+<kbd>ALT</kbd>+<kbd>Space</kbd> → <strong>Install apps</strong>
+        opens the catalogue: creative (ArtCraft Launcher, Blender), development (OpenCode,
+        VS Code, Antigravity), communication (Discord, Rustcord), media (Spotify), browsers
+        (Brave) and system (Docker). Each entry names where it comes from — an official
+        package, an AUR package, an ArtCraft release or a verified GitHub release — and
+        nothing is installed unless you pick it.
+      </p>
+      <pre><code>yarch apps list                  # the same catalogue, in a terminal
+yarch apps add docker            # install one
+yarch artcraft add photocraft    # an individual ArtCraft app</code></pre>
+
+      <h2>Updating</h2>
+      <p>
+        On a machine installed from the ISO, <code>yarch update</code> upgrades the system
+        from the signed <code>[yarch]</code> repository, runs migrations and re-applies
+        the desktop. On a checkout it is a <code>git pull</code> first. Either way your
+        user layer is untouched.
+      </p>
+      <pre><code>yarch update     # upgrade, migrate, apply
+yarch apply      # just regenerate the state layer
+yarch doctor     # is anything missing?</code></pre>
+      <p>
+        On a system installed from the ISO, a btrfs snapshot is taken before every
+        update. If an update misbehaves, reboot, pick the snapshot in the boot menu,
+        check that it works, then run <code>sudo yarch-snapshot rollback</code> and
+        reboot.
+      </p>
+
+      <h2>Dotfiles</h2>
+      <p>
+        Yarch holds nobody's personal setup. Keep yours in a git repository and point
+        Yarch at it; <a href="https://www.chezmoi.io">chezmoi</a> applies it and the
+        desktop is re-applied. A dotfiles repository only needs to write to the user
+        layer: the theme and plugin choice in <code>~/.config/yarch</code>, your own
+        themes and plugins next to them, and your monitors and binds in
+        <code>~/.config/hypr/hyprland.lua</code>.
+      </p>
+      <pre><code>yarch dotfiles https://github.com/you/dotfiles</code></pre>
+
+      <h2>Where things live</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Path</th><th>What</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>~/.config/yarch/theme</code></td><td>The active theme's name.</td></tr>
+            <tr><td><code>~/.config/yarch/plugins.txt</code></td><td>Enabled plugins, one per line.</td></tr>
+            <tr><td><code>~/.config/yarch/hooks/</code></td><td>Executables run on <code>post-apply</code>, <code>theme-set</code> and <code>post-update</code>.</td></tr>
+            <tr><td><code>~/.config/hypr/hyprland.lua</code></td><td>Your monitors and personal binds; it loads the Yarch defaults first.</td></tr>
+            <tr><td><code>~/.local/state/yarch/</code></td><td>The generated layer the desktop loads. Never edit it.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>When something is wrong</h2>
+      <p>
+        Start with <code>yarch doctor</code>: it checks the dependencies, the fragments
+        and the active theme, and exits 1 if anything is missing. <code>yarch apply</code>
+        regenerates the state layer; <code>yarch bar restart</code> restarts the bars. The
+        installer's full log is at <code>~/.local/state/yarch/install.log</code>.
+      </p>
+
+      <div class="docs-meta">
+        <span>Last updated December 2026</span>
+        <span><a href="https://github.com/yay99857/yarch/blob/main/site/docs/usage.html">Edit this page ↗</a></span>
+      </div>
+    </article>
+  </div>
+</main>
+
+<footer class="site-foot">
+  <div class="container">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="../index.html">
+          <span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5 25 23H18.6L16 18.7 13.4 23H7z" fill="#e68e0d"/></svg></span>
+          <span>yarch</span>
+        </a>
+        <p>Arch Linux for developers, with as little as possible on top. An independent distribution, MIT licensed.</p>
+      </div>
+      <div class="foot-col">
+        <h4>Docs</h4>
+        <a href="install.html">Install</a>
+        <a href="usage.html">Using Yarch</a>
+        <a href="../themes.html">Themes</a>
+        <a href="../plugins.html">Plugins</a>
+      </div>
+      <div class="foot-col">
+        <h4>Project</h4>
+        <a href="https://github.com/yay99857/yarch">GitHub</a>
+        <a href="https://github.com/yay99857/yarch/releases">Releases</a>
+        <a href="https://github.com/yay99857/yarch/blob/main/docs/ARCHITECTURE.md">Architecture</a>
+        <a href="https://github.com/yay99857/yarch/tree/main/registry">Plugin registry</a>
+        <a href="https://github.com/yay99857/yarch/blob/main/LICENSE">License (MIT)</a>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>Yarch 0.2.0 · early, and in daily use</span>
+      <span>Built on Arch Linux</span>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/js/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yarch — the desktop, and nothing else</title>
+<meta name="description" content="Yarch is an Arch Linux distribution for developers: a tiled Hyprland desktop, a topbar, one terminal, 18 themes, small plugins and bootable snapshots. If most developers do not need it, it is not in the base.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f0f10">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/style.css">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Yarch — the desktop, and nothing else">
+<meta property="og:description" content="An Arch Linux distribution for developers. Tiled Hyprland, one topbar, one terminal, 18 themes, small plugins.">
+<meta property="og:image" content="assets/img/desktop-matte-black.webp">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="container head-inner">
+    <a class="brand" href="index.html" aria-label="Yarch, home">
+      <span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5 25 23H18.6L16 18.7 13.4 23H7z" fill="#e68e0d"/></svg></span>
+      <span>yarch</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="docs/index.html">Docs</a>
+      <a href="themes.html">Themes</a>
+      <a href="plugins.html">Plugins</a>
+      <a class="ext" href="https://github.com/yay99857/yarch">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+    <a class="btn btn-primary btn-sm head-cta" href="docs/install.html">Install</a>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- hero -->
+  <section class="hero">
+    <div class="container hero-inner">
+      <div>
+        <p class="eyebrow">Yarch · Arch Linux for developers</p>
+        <h1 class="display">The desktop,<br><span class="dim">and nothing else.</span></h1>
+        <p class="lead">
+          A tiled Hyprland desktop, one topbar, one terminal, and two small systems
+          to make it yours: <strong>themes</strong> that restyle everything at once and
+          <strong>plugins</strong> that add one thing each. No app store, no settings
+          app, no bundled editor wars.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="docs/install.html">Install Yarch <span class="arrow" aria-hidden="true">→</span></a>
+          <a class="btn btn-ghost" href="themes.html">Browse the themes</a>
+        </div>
+        <div class="cmd">
+          <span class="prompt" aria-hidden="true">$</span>
+          <code>curl -fsSL <wbr>https://raw.githubusercontent.com/<wbr>yay99857/yarch/<wbr>main/install.sh <wbr>| bash</code>
+          <button class="copy" type="button" data-copy>Copy</button>
+        </div>
+        <p class="hero-meta">
+          <span>18 themes</span>
+          <span>4 plugins</span>
+          <span>Bootable snapshots</span>
+          <span>MIT</span>
+        </p>
+      </div>
+
+      <figure class="mock">
+        <div class="frame" role="img" aria-label="Illustration of the Yarch desktop: a waybar top bar and a Ghostty terminal running yarch commands, on the matte-black theme.">
+          <div class="wall"></div>
+          <div class="mock-bar" aria-hidden="true">
+            <div class="mock-bar-l">
+              <span class="mock-menu">▲</span>
+              <span class="mock-ws on">1</span>
+              <span class="mock-ws">2</span>
+              <span class="mock-ws">3</span>
+              <span class="mock-title">ghostty</span>
+            </div>
+            <div class="mock-bar-r">
+              <span>Wed 03 Dec</span>
+              <span class="mock-clock">18:02</span>
+              <span class="mock-tray">◔ ⌁ ▮</span>
+            </div>
+          </div>
+          <div class="term" aria-hidden="true">
+            <div class="term-bar">
+              <span class="dot d1"></span><span class="dot d2"></span><span class="dot d3"></span>
+              <span class="term-title">ghostty — ~/projects</span>
+            </div>
+<pre class="term-body"><span class="p">~</span> ❯ yarch theme set matte-black
+<span class="dim">  theme     matte-black · dark
+  applied   hyprland · waybar · ghostty</span>
+
+<span class="p">~</span> ❯ yarch update
+<span class="ok">  ✓ packages   up to date
+  ✓ desktop    applied</span>
+
+<span class="p">~</span> ❯ <span class="cursor"></span></pre>
+          </div>
+        </div>
+        <figcaption>Illustration · waybar and Ghostty, matte-black theme</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- what you get -->
+  <section class="section" id="desktop">
+    <div class="container">
+      <div class="section-head">
+        <p class="kicker">01 — The desktop</p>
+        <h2>Opinionated defaults. Nothing extra.</h2>
+        <p>
+          Yarch picks one way to do each thing and leaves the rest in the menu. The base
+          is Hyprland, waybar, Ghostty and pacman; the apps most people want are one
+          keybind away, and the ones most people never need are not installed at all.
+        </p>
+      </div>
+
+      <div class="features">
+        <article class="feature">
+          <span class="num">01</span>
+          <h3>Tiled, keyboard first</h3>
+          <p>Hyprland with sane gaps, one topbar and a workflow built for the keyboard. <kbd>SUPER</kbd>+<kbd>Return</kbd> for the terminal, <kbd>SUPER</kbd>+<kbd>Space</kbd> for the launcher, <kbd>SUPER</kbd>+<kbd>/</kbd> to search every shortcut.</p>
+        </article>
+        <article class="feature">
+          <span class="num">02</span>
+          <h3>One palette, everywhere</h3>
+          <p>A theme rewrites Hyprland, waybar, swaync, Ghostty, fuzzel, GTK, Qt and the lock screen from a single palette in a TOML file. Eighteen are built in; changing one changes it all.</p>
+        </article>
+        <article class="feature">
+          <span class="num">03</span>
+          <h3>Plugins with one job</h3>
+          <p>Weather on the desktop bar, clipboard history, agent usage, live streamers. Each plugin is a small folder you can read; enabling one adds its module, binds and scripts, and removing it takes them back out.</p>
+        </article>
+        <article class="feature">
+          <span class="num">04</span>
+          <h3>Snapshots you can boot</h3>
+          <p>The installer puts the system on btrfs and takes a snapshot before every update. Each one is an entry in the boot menu, so a bad update is a reboot — not a reinstall.</p>
+        </article>
+        <article class="feature">
+          <span class="num">05</span>
+          <h3>An installer that asks</h3>
+          <p>Erase the disk, install alongside Windows, or pick partitions by hand. Encryption is on by default, the graphics and audio drivers are detected, and the Wi-Fi you joined is still there at first boot.</p>
+        </article>
+        <article class="feature">
+          <span class="num">06</span>
+          <h3>Yours, and never overwritten</h3>
+          <p>Project defaults, your overrides and generated state live in three layers. Keep your setup in a dotfiles repository and Yarch applies it — updates never touch your files.</p>
+        </article>
+      </div>
+
+      <div class="stack">
+        <span class="label">In the base</span>
+        <span class="chip">Hyprland</span>
+        <span class="chip">waybar</span>
+        <span class="chip">Ghostty</span>
+        <span class="chip">fish + starship</span>
+        <span class="chip">fuzzel</span>
+        <span class="chip">swaync</span>
+        <span class="chip">Thunar</span>
+        <span class="chip">grim + slurp + satty</span>
+        <span class="chip">PipeWire</span>
+        <span class="chip">greetd</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- layers -->
+  <section class="section section-tight" id="layers">
+    <div class="container">
+      <div class="section-head split">
+        <div>
+          <p class="kicker">02 — The layers</p>
+          <h2>Your changes survive every update.</h2>
+        </div>
+        <p>
+          <code>yarch apply</code> merges the project defaults, your overrides, the plugins
+          you enabled and the active theme into the state layer, which is what the desktop
+          loads. You never edit the project or the state. Updating is a package upgrade,
+          not a merge conflict.
+        </p>
+      </div>
+      <div class="layers">
+        <div class="layer">
+          <span class="l-tag">Project</span>
+          <code>/usr/share/yarch</code>
+          <p>The repository: the CLI, defaults, themes and plugins. Owned by Yarch and never edited on a machine.</p>
+        </div>
+        <div class="layer">
+          <span class="l-tag">You</span>
+          <code>~/.config/yarch</code>
+          <p>Your theme, your enabled plugins, your overrides, your dotfiles. This layer wins.</p>
+        </div>
+        <div class="layer">
+          <span class="l-tag">State</span>
+          <code>~/.local/state/yarch</code>
+          <p>Generated by <code>yarch apply</code>; what Hyprland, waybar, Ghostty and the rest actually load.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- themes -->
+  <section class="section" id="themes">
+    <div class="container">
+      <div class="section-head">
+        <p class="kicker">03 — Themes</p>
+        <h2>Eighteen palettes, one command.</h2>
+        <p>
+          A theme carries the colours, the shape of the windows and the bar, the terminal
+          palette and a set of wallpapers. <kbd>SUPER</kbd>+<kbd>T</kbd> opens the picker with
+          colour swatches; <kbd>SUPER</kbd>+<kbd>SHIFT</kbd>+<kbd>T</kbd> cycles through them.
+        </p>
+      </div>
+
+      <div class="tgrid">
+        <a class="tcard" href="themes.html#theme-matte-black" style="--p-bg:#121212;--p-bg2:#1c1c1c;--p-text:#d4d4d4;--p-dim:#8a8a8a;--p-accent:#e68e0d;--p-line:#2c2c2c">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/matte-black.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">matte-black · dark</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>matte-black</h3><span class="scheme">dark</span></div>
+            <p>Pure obsidian with an ember orange accent.</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#121212"></i><i style="background:#1c1c1c"></i><i style="background:#e68e0d"></i><i style="background:#d4d4d4"></i><i style="background:#7fa650"></i><i style="background:#d35f5f"></i></div>
+          </div>
+        </a>
+
+        <a class="tcard" href="themes.html#theme-catppuccin" style="--p-bg:#1e1e2e;--p-bg2:#313244;--p-text:#cdd6f4;--p-dim:#a6adc8;--p-accent:#cba6f7;--p-line:#45475a">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/catppuccin.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">catppuccin · dark</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>catppuccin</h3><span class="scheme">dark</span></div>
+            <p>Dark pastel with a mauve accent.</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#1e1e2e"></i><i style="background:#313244"></i><i style="background:#cba6f7"></i><i style="background:#cdd6f4"></i><i style="background:#a6e3a1"></i><i style="background:#f38ba8"></i></div>
+          </div>
+        </a>
+
+        <a class="tcard" href="themes.html#theme-retro-95" style="--p-bg:#c0c0c0;--p-bg2:#a8a8a8;--p-text:#000000;--p-dim:#404040;--p-accent:#000080;--p-line:#000000">
+          <div class="tcard-shot" style="background-image:url('assets/img/themes/retro-95.webp')">
+            <div class="tbar" aria-hidden="true"><span class="tmenu">▲</span><span class="tws on"></span><span class="tws"></span><span class="tws"></span><span class="tclock">18:02</span></div>
+            <div class="twin" aria-hidden="true">
+              <div class="ttitle">ghostty</div>
+              <div class="tbody"><span><b>~</b> yarch theme set</span><span class="dim">retro-95 · light</span><span><b>~</b> <i class="caret"></i></span></div>
+            </div>
+          </div>
+          <div class="tcard-meta">
+            <div class="tcard-head"><h3>retro-95</h3><span class="scheme">light</span></div>
+            <p>Classic grey, navy and a teal desktop.</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#c0c0c0"></i><i style="background:#a8a8a8"></i><i style="background:#000080"></i><i style="background:#000000"></i><i style="background:#007000"></i><i style="background:#b00000"></i></div>
+          </div>
+        </a>
+      </div>
+
+      <a class="textlink" href="themes.html">See all 18 themes <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <!-- plugins -->
+  <section class="section" id="plugins">
+    <div class="container">
+      <div class="section-head split">
+        <div>
+          <p class="kicker">04 — Plugins</p>
+          <h2>Small, readable, removable.</h2>
+        </div>
+        <p>
+          Everything the base does not need lives in a plugin: a bar module, a window
+          rule, a command. Enable one with <code>yarch plugin add</code>; its packages,
+          scripts and binds are set up, and removing it cleans up after itself.
+        </p>
+      </div>
+
+      <div class="prow">
+        <h3>clipboard</h3>
+        <p>Clipboard history with a fuzzel picker, on <kbd>SUPER</kbd>+<kbd>V</kbd> and <kbd>SUPER</kbd>+<kbd>C</kbd>.</p>
+        <span class="ptag">binds</span>
+      </div>
+      <div class="prow">
+        <h3>weather</h3>
+        <p>Current conditions from wttr.in in the desktop widget.</p>
+        <span class="ptag">desktop bar</span>
+      </div>
+      <div class="prow">
+        <h3>agent-usage</h3>
+        <p>Claude Code and Antigravity usage in the topbar, so you can see the session before it runs out.</p>
+        <span class="ptag">top bar</span>
+      </div>
+      <div class="prow">
+        <h3>streamers</h3>
+        <p>Who is live on Twitch and Kick, right in the bar.</p>
+        <span class="ptag">top bar</span>
+      </div>
+
+      <a class="textlink" href="plugins.html">Read about plugins <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <!-- install -->
+  <section class="section" id="install">
+    <div class="container">
+      <div class="section-head">
+        <p class="kicker">05 — Install</p>
+        <h2>Two ways in.</h2>
+        <p>
+          Boot the ISO on a blank machine, or add the desktop to the Arch system you
+          already run. Either way you get the same project layer and the same
+          <code>yarch</code> command.
+        </p>
+      </div>
+
+      <div class="install-grid">
+        <article class="icard">
+          <span class="icard-tag">Blank machine</span>
+          <h3>The ISO</h3>
+          <p>
+            It boots straight into the installer: keyboard, network, disk, user,
+            encryption. Then btrfs with bootable snapshots, drivers for the hardware it
+            finds, and the desktop waiting at first login.
+          </p>
+          <p class="small">
+            Download the latest release (about 1.4 GB), or build it with
+            <code>iso/build.sh</code>. Write it to a USB stick and boot; the installer can
+            erase a disk, share it with Windows, or use partitions you choose.
+          </p>
+          <div class="icard-foot btn-row">
+            <a class="btn btn-primary btn-sm" href="https://github.com/yay99857/yarch/releases/latest">Download the ISO</a>
+            <a class="btn btn-ghost btn-sm" href="docs/install.html#iso">Install guide <span class="arrow" aria-hidden="true">→</span></a>
+          </div>
+        </article>
+
+        <article class="icard">
+          <span class="icard-tag">Existing Arch</span>
+          <h3>One command</h3>
+          <p>
+            Try the desktop without reinstalling. The script clones the repository to
+            <code>~/.local/share/yarch</code> and runs the installer; rerunning it is
+            always safe.
+          </p>
+          <div class="cmd">
+            <span class="prompt" aria-hidden="true">$</span>
+            <code>curl -fsSL <wbr>https://raw.githubusercontent.com/<wbr>yay99857/yarch/<wbr>main/install.sh <wbr>| bash</code>
+            <button class="copy" type="button" data-copy>Copy</button>
+          </div>
+          <p class="small">
+            Dry run: pipe the same script to <code>YARCH_DRY_RUN=1 bash</code> to see
+            what it would do without changing anything.
+          </p>
+          <div class="icard-foot">
+            <a class="btn btn-ghost btn-sm" href="docs/install.html#arch">Install on Arch <span class="arrow" aria-hidden="true">→</span></a>
+          </div>
+        </article>
+      </div>
+
+      <p class="small" style="margin-top:22px;max-width:70ch">
+        Yarch is Arch underneath: pacman, the AUR and the Arch Wiki all still apply.
+        It is independent and not affiliated with Arch Linux.
+      </p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="container">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="index.html">
+          <span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5 25 23H18.6L16 18.7 13.4 23H7z" fill="#e68e0d"/></svg></span>
+          <span>yarch</span>
+        </a>
+        <p>Arch Linux for developers, with as little as possible on top. An independent distribution, MIT licensed.</p>
+      </div>
+      <div class="foot-col">
+        <h4>Docs</h4>
+        <a href="docs/install.html">Install</a>
+        <a href="docs/usage.html">Using Yarch</a>
+        <a href="themes.html">Themes</a>
+        <a href="plugins.html">Plugins</a>
+      </div>
+      <div class="foot-col">
+        <h4>Project</h4>
+        <a href="https://github.com/yay99857/yarch">GitHub</a>
+        <a href="https://github.com/yay99857/yarch/releases">Releases</a>
+        <a href="https://github.com/yay99857/yarch/blob/main/docs/ARCHITECTURE.md">Architecture</a>
+        <a href="https://github.com/yay99857/yarch/tree/main/registry">Plugin registry</a>
+        <a href="https://github.com/yay99857/yarch/blob/main/LICENSE">License (MIT)</a>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>Yarch 0.2.0 · early, and in daily use</span>
+      <span>Built on Arch Linux</span>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/js/site.js"></script>
+</body>
+</html>
