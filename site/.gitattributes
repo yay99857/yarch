@@ -1,0 +1,4 @@
+# Keep what is not part of the website out of the gh-pages artifact.
+publish.sh export-ignore
+README.md export-ignore
+tools/ export-ignore
