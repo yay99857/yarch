@@ -8,23 +8,45 @@
       "2": "38;2;106;214;232",
       "3": "38;2;88;146;242"
     },
-    "padding": { "top": 0, "left": 1, "right": 4 }
+    "padding": { "top": 4, "left": 2, "right": 5 }
   },
   "display": {
-    "separator": "  ",
-    "color": { "keys": "37" },
-    "key": { "width": 3 }
+    "separator": ": ",
+    "color": {
+      "keys": "cyan",
+      "title": "blue"
+    }
   },
   "modules": [
-    { "type": "custom", "format": "╭──────────────────────────────────────────╮" },
-    { "type": "os",       "key": "  ", "format": "{pretty-name} {arch}" },
-    { "type": "kernel",   "key": "  " },
-    { "type": "uptime",   "key": "  " },
-    { "type": "shell",    "key": "  " },
-    { "type": "wm",       "key": "  " },
-    { "type": "memory",   "key": "  " },
-    { "type": "cpu",      "key": "  ", "format": "{freq-max} - {cores-logical} cores" },
-    { "type": "gpu",      "key": "  ", "format": "{name}" },
-    { "type": "custom", "format": "╰─────────────────────── \u001b[90m✕ \u001b[31m✕ \u001b[32m✕ \u001b[33m✕ \u001b[34m✕ \u001b[35m✕ \u001b[36m✕ \u001b[37m✕\u001b[0m ──╯" }
+    "title",
+    "separator",
+    { "type": "os", "key": "OS" },
+    "host",
+    "kernel",
+    "uptime",
+    "packages",
+    "shell",
+    "display",
+    "wm",
+    {
+      "type": "command",
+      "key": "Yarch Theme",
+      "text": "cat \"${XDG_CONFIG_HOME:-$HOME/.config}/yarch/theme\" 2>/dev/null || echo retro"
+    },
+    "theme",
+    "icons",
+    "cursor",
+    "terminal",
+    "terminalfont",
+    "cpu",
+    "gpu",
+    "memory",
+    "swap",
+    { "type": "disk", "folders": "/" },
+    "localip",
+    "battery",
+    "locale",
+    "break",
+    "colors"
   ]
 }
