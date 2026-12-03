@@ -1,3 +1,6 @@
+import tarfile
+import tempfile
+
 from yarch_cli.core import *
 from yarch_cli.plugins import missing_packages
 
@@ -73,6 +76,66 @@ def artcraft_package(app, repo):
     return dest
 
 
+def github_release_asset(repo, app):
+    """Download the Linux tarball of a GitHub release, verified by its published SHA-256."""
+    release = github_latest(repo)
+    suffix = f"-linux-{os.uname().machine}.tar.gz"
+    asset = next((a for a in release.get("assets", []) if a["name"].endswith(suffix)), None)
+    if asset is None:
+        raise Problem(f"{app}: release {release.get('tag_name')} of {repo} has no *{suffix} archive")
+    digest = asset.get("digest") or ""
+    if not digest.startswith("sha256:"):
+        raise Problem(f"{app}: GitHub published no SHA-256 for {asset['name']}; refusing to install it unverified")
+    want = digest.split(":", 1)[1]
+    dest = CACHE / "apps" / asset["name"]
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.is_file() and hashlib.sha256(dest.read_bytes()).hexdigest() == want:
+        return dest
+    info(f"{app}: downloading {asset['name']} ({asset['size'] // (1 << 20)} MiB)")
+    part = dest.with_name(dest.name + ".part")
+    sha = hashlib.sha256()
+    req = urllib.request.Request(asset["browser_download_url"], headers={"User-Agent": "yarch"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as out:
+            while chunk := r.read(1 << 20):
+                sha.update(chunk)
+                out.write(chunk)
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        part.unlink(missing_ok=True)
+        raise Problem(f"{app}: download failed: {getattr(e, 'reason', e)}") from None
+    if sha.hexdigest() != want:
+        part.unlink(missing_ok=True)
+        raise Problem(f"{app}: checksum mismatch for {asset['name']} (expected {want}, got {sha.hexdigest()})")
+    part.replace(dest)
+    return dest
+
+
+def github_install(app, repo):
+    """Install a GitHub release's user-level tarball through its own install.sh."""
+    if os.geteuid() == 0:
+        raise Problem(f"{app}: a user-level GitHub installer cannot run as root")
+    archive = github_release_asset(repo, app)
+    with tempfile.TemporaryDirectory(prefix="yarch-app-") as tmp:
+        root = Path(tmp).resolve()
+        with tarfile.open(archive, "r:gz") as tar:
+            for member in tar.getmembers():
+                target = (root / member.name).resolve()
+                if not target.is_relative_to(root):
+                    raise Problem(f"{app}: the archive contains an unsafe path")
+                if member.issym() or member.islnk():
+                    raise Problem(f"{app}: the archive contains a link")
+            try:
+                tar.extractall(root, filter="data")
+            except TypeError:      # Python < 3.12 without the extraction filter
+                tar.extractall(root)
+        script = next((d / "install.sh" for d in sorted(root.iterdir())
+                       if d.is_dir() and (d / "install.sh").is_file()), root / "install.sh")
+        if not script.is_file():
+            raise Problem(f"{app}: the release archive has no install.sh")
+        if subprocess.run(["sh", str(script), "--no-autostart"], cwd=script.parent).returncode != 0:
+            raise Problem(f"{app}: its installer failed")
+
+
 def cmd_artcraft(args):
     catalog = artcraft_catalog()
     if args.action == "menu":
@@ -146,8 +209,10 @@ def apps_catalog():
         sources = sources.split()
         for source in sources:
             kind, _, value = source.partition(":")
-            if kind not in ("repo", "aur", "artcraft") or not value:
+            if kind not in ("repo", "aur", "artcraft", "github") or not value:
                 raise Problem(f"{APPS}:{n}: invalid source '{source}'")
+            if kind == "github" and not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", value):
+                raise Problem(f"{APPS}:{n}: github source must be <owner>/<repo>")
         actions = [a.strip() for a in actions.split(",") if a.strip()]
         for action in actions:
             kind, _, value = action.partition(":")
@@ -173,6 +238,10 @@ def app_installed(entry):
     """Installed when any package of any of its sources (or the ArtCraft app) is there."""
     for source in entry[3]:
         kind, _, value = source.partition(":")
+        if kind == "github":
+            if (Path.home() / ".local" / "bin" / entry[1]).is_file() or shutil.which(entry[1]):
+                return True
+            continue
         names = [value] if kind == "artcraft" else [p.strip() for p in value.split(",")]
         for name in names:
             if package_installed(name):
@@ -257,6 +326,8 @@ def install_app(entry):
                     cmd_artcraft(argparse.Namespace(action="add", apps=[value], reinstall=False))
                 elif kind == "aur":
                     aur_install([value])
+                elif kind == "github":
+                    github_install(_app, value)
                 installed = True
                 break
             except Problem as e:

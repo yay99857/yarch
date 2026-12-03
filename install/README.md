@@ -42,9 +42,12 @@ Progress is one line per step; full output goes to
 (SUPER+ALT+Space), one app per line (`category | id | name | sources | actions |
 description`). `yarch apps list` prints it and `yarch apps add <id>` installs one from a
 terminal; nothing is installed by the installer itself. A source is an official repository
-package (`repo:`), an AUR package (`aur:`, with yay bootstrapped when missing) or an
-ArtCraft release (`artcraft:`), tried in that order. The ArtCraft apps themselves are in
-`artcraft.apps`; the menu recommends only the launcher.
+package (`repo:`), an AUR package (`aur:`, with yay bootstrapped when missing), an
+ArtCraft release (`artcraft:`), or a GitHub release archive (`github:<owner>/<repo>`),
+tried in that order. The GitHub source downloads the latest `*-linux-<arch>.tar.gz`, checks
+the SHA-256 GitHub publishes for it, and runs the archive's `install.sh --no-autostart` as
+the user. The ArtCraft apps themselves are in `artcraft.apps`; the menu recommends only the
+launcher.
 
 ## Optional ArtCraft apps
 

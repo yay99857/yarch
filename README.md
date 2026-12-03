@@ -96,11 +96,12 @@ and binds in `~/.config/hypr/hyprland.lua`.
 
 The Yarch menu (SUPER+ALT+Space, "Install apps") offers a short list of apps by category:
 creative (the ArtCraft Launcher, Blender), development (OpenCode, Visual Studio Code,
-Antigravity), communication (Discord), media (Spotify), browsers (Brave) and system
+Antigravity), communication (Discord, Rustcord), media (Spotify), browsers (Brave) and system
 (Docker). Nothing is installed unless it is chosen, and nothing on that list is in the
 base. `yarch apps list` prints the same catalogue and `yarch apps add <id>` installs one
 from a terminal. The catalogue is [install/apps.apps](install/apps.apps): each app names
-the source that fits it (an official package, an AUR package, or an ArtCraft release), and
+the source that fits it (an official package, an AUR package, an ArtCraft release, or a
+verified GitHub release), and
 yay is bootstrapped when an AUR package is chosen and no helper exists. Nothing needs a
 separate install script.
 
