@@ -290,6 +290,37 @@ def aur_install(pkgs):
         raise Problem(f"{helper} could not install: {' '.join(pkgs)}")
 
 
+# Per-app fixes that the catalogue cannot express. Written once, only when the
+# user has no file of that name yet: an existing file belongs to the user.
+APP_TWEAKS = {
+    "brave": (
+        "brave-flags.conf",
+        "# Yarch: Brave's GPU process crashes on native Wayland with Mesa 26 and\n"
+        "# Polaris (the process exits with SIGILL and Chromium then disables the\n"
+        "# GPU). XWayland keeps hardware compositing and video decode working.\n"
+        "--ozone-platform=x11\n",
+        "XWayland keeps Brave's GPU compositing and video decode working",
+    ),
+}
+
+
+def app_tweak(entry):
+    """Write the app's per-user configuration, if it needs one and the user has none."""
+    _category, app, name, *_rest = entry
+    tweak = APP_TWEAKS.get(app)
+    if not tweak:
+        return
+    filename, content, reason = tweak
+    path = CONFIG / filename
+    if path.exists():
+        if "--ozone-platform=x11" not in path.read_text(errors="replace"):
+            info(f"{name}: {path} exists; add --ozone-platform=x11 if video stutters")
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+    info(f"{name}: wrote {path} ({reason})")
+
+
 def app_actions(entry):
     """systemctl/usermod work the app needs once it is installed."""
     _category, _app, name, _sources, actions, _desc = entry
@@ -337,6 +368,7 @@ def install_app(entry):
             detail = "; ".join(errors) or ", ".join(sources)
             raise Problem(f"{name}: not installed (tried {detail})")
         info(f"{name}: installed")
+    app_tweak(entry)
     app_actions(entry)
 
 

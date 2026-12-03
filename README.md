@@ -104,7 +104,9 @@ from a terminal. The catalogue is [install/apps.apps](install/apps.apps): each a
 the source that fits it (an official package, an AUR package, an ArtCraft release, or a
 verified GitHub release), and
 yay is bootstrapped when an AUR package is chosen and no helper exists. Nothing needs a
-separate install script.
+separate install script. Installing Brave also writes
+`~/.config/brave-flags.conf` (`--ozone-platform=x11`), because its GPU process crashes on
+native Wayland with Mesa 26 on Polaris cards.
 
 [ArtCraft](https://github.com/storytold) is a family of open-source creative apps (photo,
 vector, video, audio, documents, slides, spreadsheets, PDF, CAD and more). The menu

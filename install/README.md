@@ -49,6 +49,11 @@ the SHA-256 GitHub publishes for it, and runs the archive's `install.sh --no-aut
 the user. The ArtCraft apps themselves are in `artcraft.apps`; the menu recommends only the
 launcher.
 
+One app gets a per-user tweak: installing **Brave** writes `~/.config/brave-flags.conf`
+with `--ozone-platform=x11`. Its GPU process crashes on native Wayland with Mesa 26 on
+Polaris cards; XWayland keeps hardware compositing and video decode working. An existing
+file is never overwritten, so rerun `yarch apps add brave` after updating to create it.
+
 ## Optional ArtCraft apps
 
 `artcraft.apps` is the catalogue of the ArtCraft creative apps (`id | GitHub repository |

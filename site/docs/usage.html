@@ -213,6 +213,13 @@ yarch plugin remove clipboard</code></pre>
       <pre><code>yarch apps list                  # the same catalogue, in a terminal
 yarch apps add docker            # install one
 yarch artcraft add photocraft    # an individual ArtCraft app</code></pre>
+      <p>
+        Installing <strong>Brave</strong> also writes <code>~/.config/brave-flags.conf</code>
+        with <code>--ozone-platform=x11</code>: its GPU process crashes on native Wayland
+        with Mesa 26 on Polaris cards, and XWayland keeps hardware compositing and video
+        decode working. An existing file is never overwritten; run
+        <code>yarch apps add brave</code> again to create it.
+      </p>
 
       <h2>Updating</h2>
       <p>
