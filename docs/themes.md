@@ -1,15 +1,16 @@
 # Themes
 
 A theme sets the palette, the shape of the windows and bars, the terminal colours and the
-wallpapers. Yarch applies a theme to Hyprland, waybar, swaync, Ghostty, fuzzel, GTK, Qt/KDE
-and the lock screen from one set of colours, so changing the theme changes the whole desktop.
+wallpapers. Yarch applies a theme to Hyprland, waybar, swaync, Ghostty, fuzzel, hyprlock,
+starship, btop, GTK and Qt/KDE from one set of colours, so changing the theme changes the
+whole desktop.
 
 Themes are read from two places, the user's first:
 
 | Location | Owner | Used for |
 |---|---|---|
 | `~/.config/yarch/themes/<name>/` | the user | the user's own themes; wins over a built-in of the same name |
-| `$YARCH_PATH/themes/<name>/` (default `~/.local/share/yarch/themes/<name>/`) | the project | the six built-in themes |
+| `$YARCH_PATH/themes/<name>/` (default `~/.local/share/yarch/themes/<name>/`) | the project | the built-in theme families and palettes |
 
 The active theme's name is in `~/.config/yarch/theme`.
 
@@ -61,6 +62,10 @@ background-blur = false
 [fuzzel.border]       # one table per fuzzel section; its keys go into the generated fuzzel config
 width = 2
 radius = 0
+
+[hyprlock]            # optional: lock screen rounding, blur and fonts
+rounding = 0
+blur_passes = 2
 ```
 
 - **description**: one line.
@@ -118,7 +123,9 @@ only `desktop`.
 | fuzzel | generated config (base plus colours); run it with `fuzzel --config ~/.local/state/yarch/fuzzel/fuzzel.ini` |
 | GTK | `gsettings` for light/dark, theme and icons, plus the libadwaita colour names imported by `~/.config/gtk-{3,4}.0/gtk.css`; open GTK apps pick up new colours only when reopened |
 | Qt/KDE (Dolphin) | a `Yarch-<theme>` colour scheme in `~/.local/share/color-schemes`, applied with `plasma-apply-colorscheme` |
-| hyprlock | only its background follows the theme, from `~/.local/state/yarch/wallpaper.png` |
+| hyprlock | generated `~/.local/state/yarch/hypr/hyprlock.conf` (wallpaper, palette, rounding, blur), sourced by `~/.config/hypr/hyprlock.conf` |
+| starship | generated `~/.local/state/yarch/starship.toml` with `[palettes.yarch]`, loaded via `STARSHIP_CONFIG` in fish |
+| btop | generated `~/.local/state/yarch/btop/yarch.theme` (linked into `~/.config/btop/themes/yarch.theme` when btop is installed) |
 
 In CSS, write the palette names and use functions on them:
 
@@ -161,17 +168,25 @@ the project directory, so your copy is not touched.
 
 ## Wallpapers
 
-A theme's wallpapers form a rotation. `yarch wallpaper` works on the active theme's folder:
+A theme's wallpapers form a rotation, merged with any extra images you drop in
+`~/.config/yarch/wallpapers/<theme>/`. Personal wallpapers in `~/.config/yarch/wallpapers/`
+and `~/Pictures/wallpapers/` are also browsable from the visual picker (`Tab` to toggle
+between the active theme and all wallpapers):
 
 ```
 yarch wallpaper list
-yarch wallpaper next | prev
-yarch wallpaper menu
+yarch wallpaper next | prev | random
+yarch wallpaper menu [--all] [--fuzzel]
 yarch wallpaper set <file>
 ```
 
-The current wallpaper is also kept at `~/.local/state/yarch/wallpaper.png`, which is what
-hyprlock shows. Do not edit that file; it is generated.
+`yarch wallpaper menu` (`SUPER+SHIFT+W`) opens a lightweight GTK4 visual grid with cached
+thumbnails, live search, `Space` for live preview without closing, `Tab` for theme/all scope
+and `Ctrl+R` for random (falling back to fuzzel with thumbnail icons if GTK4 is absent).
+
+Transitions use `awww` (or `swww`) when installed, with automatic fallback to `swaybg`.
+The current wallpaper is also kept at `~/.local/state/yarch/wallpaper.png` (first frame for
+animated GIFs), which is what hyprlock shows. Do not edit that file; it is generated.
 
 ## Theme commands and shortcuts
 
@@ -185,18 +200,37 @@ yarch theme menu
 
 | Shortcut | Action |
 |---|---|
-| `SUPER+T` | theme menu |
+| `SUPER+T` | theme menu (with colour swatches) |
 | `SUPER+SHIFT+T` | next theme |
 | `SUPER+W` | next wallpaper |
-| `SUPER+SHIFT+W` | wallpaper menu |
+| `SUPER+SHIFT+W` | visual wallpaper picker |
 
 After editing a theme file, run `yarch apply`.
 
 ## Built-in themes
 
-- **retro**: cream and ink with an orange accent. Light. The base of the retro family.
+Three visual families (`base = "modern"`, `"minimal"`, or `"retro"`):
+
+**Modern family** (rounded corners, soft blur, floating translucent topbar):
+- **modern**: slate glass with indigo accent. Dark. Base of the modern family.
+- **catppuccin**: Catppuccin Mocha, dark pastel with mauve accent. Dark.
+- **catppuccin-latte**: Catppuccin Latte, crisp daytime pastel. Light.
+- **tokyo-night**: deep indigo and neon city lights. Dark.
+- **rose-pine**: muted rose, pine and gold. Dark.
+- **kanagawa**: sumi ink with wave blue and autumn gold. Dark.
+
+**Minimal family** (matte surfaces, 1px hairline borders, flush slim topbar, no blur):
+- **minimal**: matte charcoal with warm amber accent. Dark. Base of the minimal family.
+- **gruvbox**: warm retro groove in earth tones and amber. Dark.
+- **nord**: arctic polar night and frost blue. Dark.
+- **everforest**: soft woodland green and warm parchment. Dark.
+- **osaka-jade**: deep emerald ink with luminous jade accent. Dark.
+- **matte-black**: pure obsidian with ember orange accent. Dark.
+
+**Retro family** (square corners, thick borders, hard offset shadows, divided bar cells):
+- **retro**: cream and ink with an orange accent. Light. Base of the retro family.
 - **retro-mint**: mint green and coral. Light.
 - **retro-95**: classic grey, navy blue and a turquoise desktop. Light.
 - **retro-pink**: pastel pink and lilac. Light.
-- **retro-amber**: amber phosphor monitor, dark.
+- **retro-ambar**: amber phosphor monitor, dark.
 - **retro-night**: the retro theme inverted: charcoal with cream lines. Dark.

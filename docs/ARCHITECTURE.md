@@ -171,7 +171,7 @@ yarch apply [--no-reload]        regenerate state, reload the desktop
 yarch session start              autostart entry point (wallpaper, bars, notifications)
 yarch doctor                     exit 1 if anything is wrong
 yarch theme list|current|set <name>|next|menu
-yarch wallpaper list|next|prev|menu|set <file>
+yarch wallpaper list|next|prev|random|menu [--all] [--fuzzel]|set <file>
 yarch plugin list|add <name|id|url>|remove <name>|new <name>|update [name]
 yarch update                     refresh keyrings, pacman -Syu (package) or git pull (checkout), migrate, apply
 yarch welcome                    the key binds and commands worth knowing
@@ -181,7 +181,10 @@ yarch hook <event>               run ~/.config/yarch/hooks/<event> if present
 yarch dotfiles [git-url]         show or set+apply the personal dotfiles repo
 yarch apps list|add <id...>|menu   recommended apps, by category
 yarch artcraft list|add <id...|all>|menu   optional ArtCraft apps from GitHub releases
-yarch menu                       theme, wallpaper, recommended apps, update (SUPER+ALT+Space)
+yarch menu                       hierarchical Yarch menu (SUPER+ALT+Space)
+yarch power [action]             power menu: lock, suspend, logout, reboot, shutdown (SUPER+SHIFT+E)
+yarch keybinds                   searchable live Hyprland shortcuts (SUPER+/)
+yarch osd volume|brightness [delta]   volume/brightness control with swaync OSD
 yarch agents [--force]           Claude Code skills and MCP servers for yarch and ArtCraft
 yarch version
 ```

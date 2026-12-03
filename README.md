@@ -43,8 +43,10 @@ curl -fsSL https://raw.githubusercontent.com/yay99857/yarch/main/install.sh | YA
 ## Using it
 
 ```sh
-yarch theme menu            # SUPER+T; SUPER+SHIFT+T cycles
-yarch wallpaper next        # SUPER+W; SUPER+SHIFT+W opens the list
+yarch theme menu            # SUPER+T (with colour swatches); SUPER+SHIFT+T cycles
+yarch wallpaper menu        # SUPER+SHIFT+W opens the visual grid; SUPER+W cycles
+yarch keybinds              # SUPER+/ searches live Hyprland shortcuts
+yarch power                 # SUPER+SHIFT+E opens the power menu
 yarch apps list             # recommended apps, by category; install from the menu
 yarch plugin list
 yarch plugin add clipboard
